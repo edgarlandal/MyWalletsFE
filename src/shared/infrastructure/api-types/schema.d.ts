@@ -68,6 +68,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Account */
+        patch: operations["update_account_api_v1_accounts__account_id__patch"];
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/yield": {
         parameters: {
             query?: never;
@@ -222,6 +239,22 @@ export interface components {
             rate_type: string;
             /** Is Archived */
             is_archived: boolean;
+        };
+        /**
+         * AccountUpdate
+         * @description Editable account fields; balance changes use the reconciliation endpoint.
+         */
+        AccountUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Product Type */
+            product_type?: string | null;
+            /** Annual Rate */
+            annual_rate?: number | string | null;
+            /** Rate Type */
+            rate_type?: ("nominal" | "effective") | null;
+            /** Is Archived */
+            is_archived?: boolean | null;
         };
         /** BalanceAdjustment */
         BalanceAdjustment: {
@@ -499,6 +532,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_account_api_v1_accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

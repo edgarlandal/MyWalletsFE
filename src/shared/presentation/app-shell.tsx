@@ -3,33 +3,41 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, ChartNoAxesCombined, CreditCard, Landmark, LogOut, WalletCards } from 'lucide-react';
+import { NotificationCenter } from '@/modules/debts';
 
 const links = [
-  { href: '/dashboard', label: 'Resumen', icon: ChartNoAxesCombined },
-  { href: '/ledger', label: 'Movimientos', icon: BookOpen },
-  { href: '/accounts', label: 'Cuentas', icon: Landmark },
+  { href: '/dashboard', label: 'dashboard', icon: ChartNoAxesCombined },
+  { href: '/ledger', label: 'ledger', icon: BookOpen },
+  { href: '/accounts', label: 'accounts', icon: Landmark },
+  { href: '/debts', label: 'debts', icon: CreditCard },
 ];
 
 export function AppShell({ children, email }: { children: React.ReactNode; email: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useTranslations('navigation');
   const [busy, setBusy] = useState(false);
+  const queryClient = useQueryClient();
 
   async function logout() {
     setBusy(true);
-    await fetch('/api/logout', { method: 'POST' });
-    router.replace('/login');
-    router.refresh();
+    try {
+      await fetch('/api/logout', { method: 'POST' });
+      queryClient.clear();
+      router.replace('/login');
+      router.refresh();
+    } finally { setBusy(false); }
   }
 
   return <div className="shell"><aside className="sidebar">
     <Link href="/dashboard" className="brand"><span className="brand-mark">m</span><span>MyWallets</span></Link>
-    <div className="nav-label">Tu espacio</div><nav className="nav-list" aria-label="Navegación principal">
-      {links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={`nav-link ${pathname === href ? 'active' : ''}`} aria-current={pathname === href ? 'page' : undefined}><Icon size={17} strokeWidth={1.8} />{label}</Link>)}
-      <span className="nav-link" aria-disabled="true" title="Disponible en una siguiente fase"><CreditCard size={17} strokeWidth={1.8} />Crédito y deudas</span>
-      <span className="nav-link" aria-disabled="true" title="Disponible en una siguiente fase"><WalletCards size={17} strokeWidth={1.8} />Rendimientos</span>
+    <div className="nav-label">{t('space')}</div><nav className="nav-list" aria-label={t('mainNavigation')}>
+      {links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={`nav-link ${pathname === href || pathname.startsWith(`${href}/`) ? 'active' : ''}`} aria-current={pathname === href ? 'page' : undefined}><Icon size={17} strokeWidth={1.8} />{t(label)}</Link>)}
+      <span className="nav-link" aria-disabled="true" title={t('comingSoon')}><WalletCards size={17} strokeWidth={1.8} />{t('yields')}</span>
     </nav>
-    <div className="sidebar-foot">Tus datos financieros permanecen privados.<br />Moneda principal: MXN</div>
-  </aside><div className="main"><header className="topbar"><small>Espacio personal</small><div className="top-actions"><small>{email}</small><button onClick={logout} disabled={busy} className="button secondary logout-button" aria-label="Cerrar sesión"><LogOut size={15} /> <span className="desktop-only">Salir</span></button></div></header><main className="content">{children}</main></div></div>;
+    <div className="sidebar-foot">{t('privacyNote')}<br />{t('primaryCurrency')}</div>
+  </aside><div className="main"><header className="topbar"><small>{t('profile')}</small><div className="top-actions"><NotificationCenter /><small>{email}</small><button onClick={logout} disabled={busy} className="button secondary logout-button" aria-label={t('logout')}><LogOut size={15} /> <span className="desktop-only">{t('logout')}</span></button></div></header><main className="content">{children}</main></div></div>;
 }

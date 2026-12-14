@@ -21,7 +21,7 @@ El frontend queda en `http://localhost:3000` y la API esperada en `http://localh
 ## Flujos disponibles
 
 - Registro e inicio de sesión; el access token se almacena en cookie `HttpOnly` y las solicitudes pasan por el BFF.
-- Resumen financiero, consulta de cuentas, creación de cuentas, registro manual de movimientos y consulta del libro.
+- Resumen financiero, consulta, creación y edición de cuentas (nombre, tipo, tasa y estado), registro manual de movimientos y consulta del libro.
 - Ajustes de saldo y simulaciones por cuenta están disponibles en la API pero aún necesitan su flujo visual.
 
 El backend actual no tiene verificación de correo, refresh token, recuperación de contraseña, idempotencia ni cierre de sesiones en el servidor. El cierre local elimina la cookie del navegador. La sesión termina al expirar el access token y entonces se solicita iniciar sesión de nuevo.

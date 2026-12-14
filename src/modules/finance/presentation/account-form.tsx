@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import Decimal from 'decimal.js';
 import { financeClientModule } from '@/modules/finance/client-module';
+import { Rate } from '@/shared/domain/rate';
 
 const accountSchema = z.object({
   name: z.string().trim().min(1, 'Escribe un nombre.').max(120),
@@ -25,7 +25,7 @@ export function AccountForm() {
   async function submit(values: z.infer<typeof accountSchema>) {
     setError(''); setSuccess('');
     try {
-      const annualRate = new Decimal(values.rate).div(100).toString();
+      const annualRate = Rate.fromPercentString(values.rate).toApiString();
       await financeClientModule.createAccount({
         name: values.name, product_type: values.productType, opening_balance: values.balance,
         annual_rate: annualRate, rate_type: values.rateType,

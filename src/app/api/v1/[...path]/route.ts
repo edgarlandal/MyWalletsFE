@@ -27,7 +27,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
     upstream = await fetch(`${env.API_BASE_URL}/api/v1/${path.join('/')}${request.nextUrl.search}`, {
       method,
       headers,
-      body: unsafe ? await request.arrayBuffer() : undefined,
+      body: unsafe ? await request.arrayBuffer() : null,
       cache: 'no-store',
     });
   } catch {

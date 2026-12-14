@@ -39,6 +39,7 @@ En producción se requiere TLS y `SESSION_COOKIE_SECURE=true`. La validación de
 ## Datos y reglas financieras
 
 - Los importes viajan como cadenas decimales. `Money` valida dos decimales y `decimal.js` se usa para convertir la tasa porcentual de entrada a fracción decimal.
+- La edición usa `PATCH /accounts/{account_id}` y envía nombre, tipo de producto, tasa y estado. No envía saldo: ese dato se cambia con el flujo de conciliación separado.
 - La interfaz no estima intereses ni deriva saldos. Presenta lo que responde la API y marca el rendimiento como estimado.
 - Toda cifra presenta MXN explícitamente. Los movimientos muestran categoría/tipo y la UI advierte que ajustes no equivalen a gasto/ingreso.
 - El backend hoy devuelve un resumen, una lista simple de cuentas y movimientos con límite/offset; no expone agrupación ni cursor. El libro actual muestra hasta 50 registros y necesita paginación interactiva para cubrir volúmenes mayores.

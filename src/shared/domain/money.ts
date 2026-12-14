@@ -19,6 +19,14 @@ export class Money {
 }
 
 export function formatMoney(value: string, currency = 'MXN'): string {
-  const amount = Money.from(value).amount;
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency }).format(amount.toNumber());
+  const amount = Money.from(value);
+  const fixed = amount.amount.toFixed(2);
+  const dotIndex = fixed.indexOf('.');
+  const integerPart = fixed.slice(0, dotIndex);
+  const decimalPart = fixed.slice(dotIndex + 1);
+  const isNegative = integerPart.startsWith('-');
+  const unsignedInteger = isNegative ? integerPart.slice(1) : integerPart;
+  const grouped = unsignedInteger.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const sign = isNegative ? '-' : '';
+  return `${sign}${currency} ${grouped}.${decimalPart.replace('.', ',')}`;
 }

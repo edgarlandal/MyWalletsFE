@@ -19,12 +19,18 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
 
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
-    const detail = typeof body === 'object' && body !== null && 'detail' in body
-      ? String((body as { detail: unknown }).detail)
+    const payload = typeof body === 'object' && body !== null ? body as Record<string, unknown> : {};
+    const detail = typeof payload.message === 'string' ? payload.message
+      : typeof payload.detail === 'string' ? payload.detail
       : 'Ocurrió un error al procesar la solicitud.';
-    const requestId = response.headers.get('x-request-id');
+    const fields = Array.isArray(payload.fields)
+      ? payload.fields.filter((field): field is { field: string; message: string } =>
+        typeof field === 'object' && field !== null && 'field' in field && 'message' in field
+        && typeof field.field === 'string' && typeof field.message === 'string')
+      : [];
+    const requestId = typeof payload.request_id === 'string' ? payload.request_id : response.headers.get('x-request-id') ?? undefined;
     const message = response.status >= 500 && requestId ? `${detail} Referencia: ${requestId}` : detail;
-    throw new AppError(statusKinds[response.status] ?? 'server', message, response.status);
+    throw new AppError(statusKinds[response.status] ?? 'server', message, response.status, fields, requestId);
   }
   return response.json() as Promise<T>;
 }
