@@ -2,12 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Decimal from 'decimal.js';
 import type { Account } from '@/modules/finance/application/contracts';
 import { financeClientModule } from '@/modules/finance/client-module';
+import { DateField } from '@/shared/presentation/date-field';
 
 const transactionSchema = z.object({
   accountId: z.string().uuid('Selecciona una cuenta válida.'),
@@ -48,7 +49,10 @@ export function TransactionForm({ accounts }: { accounts: Account[] }) {
       <div className="field"><label htmlFor="amount">Monto (MXN)</label><input id="amount" inputMode="decimal" aria-describedby={form.formState.errors.amount ? 'transaction-amount-error' : undefined} {...form.register('amount')} />{form.formState.errors.amount && <small id="transaction-amount-error" className="form-error">{form.formState.errors.amount.message}</small>}</div>
       <div className="field"><label htmlFor="description">Descripción</label><input id="description" placeholder="Ej. Despensa" aria-describedby={form.formState.errors.description ? 'transaction-description-error' : undefined} {...form.register('description')} />{form.formState.errors.description && <small id="transaction-description-error" className="form-error">{form.formState.errors.description.message}</small>}</div>
       <div className="field"><label htmlFor="category">Categoría (opcional)</label><input id="category" placeholder="Ej. Hogar" {...form.register('category')} />{form.formState.errors.category && <small className="form-error">{form.formState.errors.category.message}</small>}</div>
-      <div className="field"><label htmlFor="effectiveDate">Fecha del movimiento</label><input id="effectiveDate" type="date" aria-describedby={form.formState.errors.effectiveDate ? 'transaction-date-error' : undefined} {...form.register('effectiveDate')} />{form.formState.errors.effectiveDate && <small id="transaction-date-error" className="form-error">{form.formState.errors.effectiveDate.message}</small>}</div>
+      <Controller control={form.control} name="effectiveDate" render={({ field, fieldState }) => <DateField
+        id="effectiveDate" label="Fecha del movimiento" ref={field.ref} value={field.value || null}
+        onChange={(value) => field.onChange(value ?? '')} onBlur={field.onBlur} error={fieldState.error?.message}
+      />} />
       {error && <p role="alert" className="form-error">{error}</p>}
       {success && <p role="status" className="stat-note">{success}</p>}
       <button className="button full-width" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? 'Guardando…' : 'Guardar movimiento'}</button>

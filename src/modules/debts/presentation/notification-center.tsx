@@ -1,5 +1,6 @@
 'use client';
 
+import { toCalendarString } from '@/shared/presentation/date-field';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -18,7 +19,7 @@ export function NotificationCenter() {
   const unread = items.filter((item) => item.status === 'pending' || item.status === 'sent').length;
 
   function snoozeUntilTomorrow(id: string) {
-    return snooze.mutate({ id, until: addDays(new Date(), 1).toISOString() });
+    return snooze.mutate({ id, until: toCalendarString(addDays(new Date(), 1)) });
   }
 
   return <div className="notification-center">

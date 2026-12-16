@@ -8,6 +8,8 @@ export class AppError extends Error {
     readonly status?: number,
     readonly fields: AppErrorField[] = [],
     readonly requestId?: string,
+    /** Machine-readable API code, e.g. credit_limit_exceeded. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'AppError';

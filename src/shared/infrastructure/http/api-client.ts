@@ -7,13 +7,14 @@ const statusKinds: Record<number, AppErrorKind> = {
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
+  // new Headers() keeps entries from a Headers instance; spreading one would drop them (e.g. Idempotency-Key).
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   try {
-    response = await fetch(`/api/v1/${path.replace(/^\//, '')}`, {
-      ...init,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
-      cache: 'no-store',
-    });
-  } catch {
+    response = await fetch(`/api/v1/${path.replace(/^\//, '')}`, { ...init, headers, cache: 'no-store' });
+  } catch (error) {
+    // A superseded request (e.g. a stale preview) is not a connection failure. Checked by name: DOMException may come from another realm.
+    if (typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError') throw error;
     throw new AppError('network', 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.');
   }
 
@@ -30,7 +31,10 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
       : [];
     const requestId = typeof payload.request_id === 'string' ? payload.request_id : response.headers.get('x-request-id') ?? undefined;
     const message = response.status >= 500 && requestId ? `${detail} Referencia: ${requestId}` : detail;
-    throw new AppError(statusKinds[response.status] ?? 'server', message, response.status, fields, requestId);
+    const code = typeof payload.code === 'string' ? payload.code : undefined;
+    throw new AppError(statusKinds[response.status] ?? 'server', message, response.status, fields, requestId, code);
   }
+  // 204 No Content (archive, void, notification read/snooze) has no body to parse.
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

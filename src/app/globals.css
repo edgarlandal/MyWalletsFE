@@ -174,3 +174,23 @@ td {font-size:13px;padding:14px 12px;border-bottom:1px solid #edf0ee;}
 @media(max-width:380px){.stat-grid{grid-template-columns:1fr}.stat{min-height:0}}
 @media(max-width:760px){.debt-grid{grid-template-columns:1fr}.debt-toolbar input{flex-basis:100%}.debt-card{padding:16px}.debt-card-balance{grid-template-columns:repeat(2,minmax(0,1fr))}.debt-card-footer{flex-direction:column}.debt-dates{text-align:left}.page-actions{width:100%}.page-actions .button{flex:1}.notification-page-item{align-items:flex-start;flex-direction:column}.dialog-card{padding:18px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}.debt-skeleton{animation:none}}
+
+/* Date field (shared/presentation/date-field.tsx) */
+.date-field-label { font-size:13px; font-weight:600; }
+.date-field-trigger { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; height:43px; border:1px solid #d8e1dd; border-radius:7px; background:white; padding:0 12px; color:var(--ink); cursor:pointer; text-align:left; }
+.date-field-trigger:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+.date-field-trigger[data-invalid="true"] { border-color:#a53d36; }
+.date-field-trigger:disabled { cursor:not-allowed; opacity:.6; }
+.date-field-placeholder { color:var(--muted); }
+.date-field-hint { color:var(--muted); font-size:12px; }
+.date-field-popover { z-index:60; background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:10px 12px; box-shadow:0 18px 50px rgba(17,35,31,.18); max-height:var(--radix-popover-content-available-height); overflow:auto; }
+/* DayPicker declares its variables on .rdp-root, so they must be overridden there. 36px days keep the calendar on screen in short viewports. */
+.date-field-popover .rdp-root { --rdp-accent-color:var(--green); --rdp-accent-background-color:var(--green-soft); --rdp-today-color:var(--green); --rdp-day-width:36px; --rdp-day-height:36px; --rdp-day_button-width:34px; --rdp-day_button-height:34px; --rdp-nav-height:2.25rem; font-size:14px; }
+/* The app's data-table td/th padding must not leak into the calendar grid. */
+.date-field-popover td, .date-field-popover th { padding:0; border:0; }
+.date-field-actions { display:flex; gap:8px; justify-content:flex-end; border-top:1px solid var(--line); padding-top:10px; margin-top:6px; }
+.date-field-actions .button { padding:7px 12px; font-size:13px; }
+
+/* Debt action dialogs wrap inputs in labels; Tailwind preflight strips their borders, so restore the .field look. */
+.edit-fields > label { display:grid; gap:7px; margin-bottom:17px; font-size:13px; font-weight:600; }
+.edit-fields > label > input:not([type="checkbox"]), .edit-fields > label > select { width:100%; height:43px; border:1px solid #d8e1dd; border-radius:7px; background:white; padding:0 12px; color:var(--ink); font-weight:400; }

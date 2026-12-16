@@ -132,6 +132,9 @@
     "registerPayment": "Registrar pago",
     "paymentAmount": "Monto del pago (MXN)",
     "paymentDate": "Fecha de pago",
+    "dateRequired": "Selecciona una fecha.",
+    "nextDueDateInput": "Próxima fecha de pago",
+    "voidReason": "Motivo de la anulación",
     "sourceAccount": "Cuenta de origen (opcional)",
     "noSourceAccount": "Sin cuenta de origen",
     "paymentKind": "Tipo de pago",
@@ -242,5 +245,6 @@
       "cancelEdit": "Cancelar edición",
       "rateLabel": "Tasa anual {rate}% ({type})"
     }
-  }
+  },
+  "datePicker": { "placeholder": "Selecciona una fecha", "today": "Hoy", "clear": "Limpiar", "calendar": "Calendario: {label}" }
 }

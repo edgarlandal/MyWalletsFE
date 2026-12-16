@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useForm, useWatch, type FieldPath } from 'react-hook-form';
+import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
@@ -11,10 +11,11 @@ import { DEBT_KIND_CONFIGURATION, type DebtFormField } from '../domain/debt-kind
 import { useCreateDebt, useUpdateDebt } from './query-hooks';
 import { Rate } from '@/shared/domain/rate';
 import { AppError } from '@/shared/domain/errors';
+import { DateField, parseCalendarDate, toCalendarString } from '@/shared/presentation/date-field';
 
 type DebtFormValues = {
   name: string; issuerName: string; kind: DebtKind; currency: 'MXN'; lastFour: string;
-  creditLimit: string; originalAmount: string; currentBalance: string; statementDay: string; dueDay: string;
+  creditLimit: string; originalAmount: string; currentBalance: string; statementDay: string; dueDay: string; nextDueDate: string;
   ratePercent: string; rateType: 'nominal' | 'effective'; monthlyPayment: string; termMonths: string;
   notes: string;
 };
@@ -23,10 +24,11 @@ const decimalPattern = /^\d+(\.\d{1,2})?$/;
 const debtFormFieldMap: Partial<Record<string, FieldPath<DebtFormValues>>> = {
   name: 'name', issuer_name: 'issuerName', kind: 'kind', last_four_digits: 'lastFour', credit_limit: 'creditLimit',
   original_amount: 'originalAmount', current_balance: 'currentBalance', statement_day: 'statementDay', due_day: 'dueDay',
-  annual_rate: 'ratePercent', rate_type: 'rateType', payment_amount: 'monthlyPayment', term_months: 'termMonths',
+  ordinary_rate: 'ratePercent', ordinary_rate_type: 'rateType', monthly_payment: 'monthlyPayment', term_months: 'termMonths',
+  next_due_date: 'nextDueDate',
 };
 
-function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digits' | 'day', string>) {
+function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digits' | 'day' | 'date', string>, editing: boolean) {
   return z.object({
     name: z.string().trim().min(1, messages.required).max(120),
     issuerName: z.string().trim().min(1, messages.required).max(120),
@@ -38,6 +40,7 @@ function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digit
     currentBalance: z.string().refine((value) => decimalPattern.test(value), messages.money),
     statementDay: z.string().refine((value) => value === '' || (/^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 31), messages.day),
     dueDay: z.string().refine((value) => value === '' || (/^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 31), messages.day),
+    nextDueDate: z.string().refine((value) => value === '' || parseCalendarDate(value) !== undefined, messages.date),
     ratePercent: z.string().refine((value) => value === '' || /^\d+(\.\d{1,8})?$/.test(value), messages.rate),
     rateType: z.enum(['nominal', 'effective']),
     notes: z.string().max(500),
@@ -48,6 +51,8 @@ function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digit
     const required: Partial<Record<DebtFormField, keyof DebtFormValues>> = {
       creditLimit: 'creditLimit', originalAmount: 'originalAmount', statementDay: 'statementDay',
       dueDay: 'dueDay', monthlyPayment: 'monthlyPayment', termMonths: 'termMonths',
+      // The API cannot change next_due_date after creation, so it is only required (and shown) when creating.
+      ...(editing ? {} : { nextDueDate: 'nextDueDate' as const }),
     };
     for (const field of fields) {
       const input = required[field];
@@ -56,13 +61,14 @@ function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digit
   });
 }
 
-type FieldConfig = { label: string; kind: 'text' | 'money' | 'day' | 'rate' | 'rateType'; formKey: FieldPath<DebtFormValues> };
+type FieldConfig = { label: string; kind: 'text' | 'money' | 'day' | 'rate' | 'rateType' | 'date'; formKey: FieldPath<DebtFormValues> };
 const fieldConfigs: Partial<Record<DebtFormField, FieldConfig>> = {
   lastFour: { label: 'lastFour', kind: 'text', formKey: 'lastFour' },
   creditLimit: { label: 'creditLimit', kind: 'money', formKey: 'creditLimit' },
   originalAmount: { label: 'originalAmount', kind: 'money', formKey: 'originalAmount' },
   statementDay: { label: 'statementDay', kind: 'day', formKey: 'statementDay' },
   dueDay: { label: 'dueDay', kind: 'day', formKey: 'dueDay' },
+  nextDueDate: { label: 'nextDueDateInput', kind: 'date', formKey: 'nextDueDate' },
   ratePercent: { label: 'annualRate', kind: 'rate', formKey: 'ratePercent' },
   rateType: { label: 'rateType', kind: 'rateType', formKey: 'rateType' },
   monthlyPayment: { label: 'monthlyPayment', kind: 'money', formKey: 'monthlyPayment' },
@@ -84,9 +90,15 @@ function toWriteInput(values: DebtFormValues): DebtWriteInput {
   if (values.originalAmount) input.original_amount = values.originalAmount;
   if (values.statementDay) input.statement_day = Number(values.statementDay);
   if (values.dueDay) input.due_day = Number(values.dueDay);
-  if (values.ratePercent) input.annual_rate = Rate.fromPercentString(values.ratePercent).toApiString();
-  if (values.ratePercent) input.rate_type = values.rateType;
-  if (values.monthlyPayment) input.payment_amount = values.monthlyPayment;
+  if (values.ratePercent) {
+    // The API takes the rate as a fraction and needs unit, type and valid-from together; the form captures an annual rate valid from today.
+    input.ordinary_rate = Rate.fromPercentString(values.ratePercent).toApiString();
+    input.ordinary_rate_unit = 'annual';
+    input.ordinary_rate_type = values.rateType;
+    input.ordinary_rate_valid_from = toCalendarString(new Date());
+  }
+  if (values.monthlyPayment) input.monthly_payment = values.monthlyPayment;
+  if (values.nextDueDate) input.next_due_date = values.nextDueDate;
   if (values.termMonths) input.term_months = Number(values.termMonths);
   if (values.notes) input.notes = values.notes;
   return input;
@@ -97,18 +109,19 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
   const [serverError, setServerError] = useState('');
   const createMutation = useCreateDebt();
   const updateMutation = useUpdateDebt(debt?.id ?? '');
-  const schema = buildDebtSchema({ required: t('errorRequired'), money: t('errorMoney'), rate: t('errorRate'), digits: t('errorDigits'), day: t('errorDay') });
+  const schema = buildDebtSchema({ required: t('errorRequired'), money: t('errorMoney'), rate: t('errorRate'), digits: t('errorDigits'), day: t('errorDay'), date: t('dateRequired') }, Boolean(debt));
   const form = useForm<DebtFormValues>({
     resolver: zodResolver(schema),
     defaultValues: debt ? {
       name: debt.name, issuerName: debt.issuer?.name ?? '', kind: debt.kind, currency: 'MXN',
       lastFour: debt.last_four_digits ?? '', creditLimit: debt.credit_limit ?? '', originalAmount: debt.original_amount ?? '',
       currentBalance: debt.current_balance, statementDay: debt.statement_day?.toString() ?? '', dueDay: debt.due_day?.toString() ?? '',
-      ratePercent: debt.annual_rate ? Rate.fromApiString(debt.annual_rate).toPercentString(8) : '', rateType: debt.rate_type ?? 'nominal', monthlyPayment: '', termMonths: '',
-      notes: '',
+      // The API does not return the stored rate or term; leaving them blank keeps them unchanged on save.
+      nextDueDate: debt.next_due_date ?? '', ratePercent: '', rateType: 'nominal', monthlyPayment: debt.monthly_payment, termMonths: '',
+      notes: debt.notes ?? '',
     } : {
       name: '', issuerName: '', kind: 'credit_card', currency: 'MXN', lastFour: '', creditLimit: '', originalAmount: '',
-      currentBalance: '', statementDay: '', dueDay: '', ratePercent: '', rateType: 'nominal', monthlyPayment: '', termMonths: '',
+      currentBalance: '', statementDay: '', dueDay: '', nextDueDate: '', ratePercent: '', rateType: 'nominal', monthlyPayment: '', termMonths: '',
       notes: '',
     },
   });
@@ -134,7 +147,7 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
     setServerError('');
     const input = toWriteInput(values);
     try {
-      if (debt) await updateMutation.mutateAsync(input);
+      if (debt) await updateMutation.mutateAsync({ ...input, expected_version: debt.version });
       else await createMutation.mutateAsync(input);
       onClose();
     } catch (error) {
@@ -159,6 +172,13 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
     if (!definition) return null;
     const id = `debt-${debt?.id ?? 'new'}-${field}`;
     const error = form.formState.errors[definition.formKey]?.message;
+    if (definition.kind === 'date') {
+      if (debt) return null;
+      return <Controller key={field} control={form.control} name="nextDueDate" render={({ field: control }) => <DateField
+        id={id} label={t(definition.label)} ref={control.ref} value={control.value || null} error={error}
+        onChange={(value) => control.onChange(value ?? '')} onBlur={control.onBlur}
+      />} />;
+    }
     if (definition.kind === 'rateType') return <div className="field" key={field}><label htmlFor={id}>{t(definition.label)}</label><select id={id} {...form.register(definition.formKey)}><option value="nominal">{t('nominal')}</option><option value="effective">{t('effective')}</option></select></div>;
     return <div className="field" key={field}><label htmlFor={id}>{t(definition.label)}</label><input id={id} inputMode={definition.kind === 'text' ? 'text' : 'decimal'} aria-describedby={error ? `${id}-error` : undefined} {...form.register(definition.formKey)} />{error && <small id={`${id}-error`} className="form-error">{error}</small>}</div>;
   }
@@ -171,7 +191,7 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
         <div className="edit-fields">
           <div className="field"><label htmlFor="debt-name">{t('name')}</label><input id="debt-name" {...form.register('name')} />{form.formState.errors.name && <small className="form-error">{form.formState.errors.name.message}</small>}</div>
           <div className="field"><label htmlFor="debt-issuer">{t('issuer')}</label><input id="debt-issuer" {...form.register('issuerName')} />{form.formState.errors.issuerName && <small className="form-error">{form.formState.errors.issuerName.message}</small>}</div>
-          <div className="field"><label htmlFor="debt-kind">{t('kind')}</label><select id="debt-kind" {...form.register('kind')}>{Object.entries(kindLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></div>
+          <div className="field"><label htmlFor="debt-kind">{t('kind')}</label><select id="debt-kind" disabled={Boolean(debt)} {...form.register('kind')}>{Object.entries(kindLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></div>
           <div className="field"><label htmlFor="debt-balance">{t('currentBalanceInput')}</label><input id="debt-balance" inputMode="decimal" {...form.register('currentBalance')} />{form.formState.errors.currentBalance && <small className="form-error">{form.formState.errors.currentBalance.message}</small>}</div>
           {config.formFields.map(renderField)}
           <div className="field"><label htmlFor="debt-notes">{t('notes')}</label><textarea id="debt-notes" rows={3} {...form.register('notes')} /></div>

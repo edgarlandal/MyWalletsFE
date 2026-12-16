@@ -9,6 +9,14 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
-    coverage: { include: ['src/shared/domain/money.ts', 'src/shared/domain/rate.ts', 'src/modules/debts/application/use-cases.ts'], thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 } },
+    coverage: {
+      include: [
+        'src/shared/domain/money.ts', 'src/shared/domain/rate.ts', 'src/modules/debts/application/use-cases.ts',
+        'src/modules/monthly-payments/domain/**/*.ts', 'src/modules/monthly-payments/application/**/*.ts',
+      ],
+      // Type-only files have no runtime code to cover.
+      exclude: ['**/*.test.ts', 'src/modules/monthly-payments/domain/entities/**', 'src/modules/monthly-payments/application/dto/**', 'src/modules/monthly-payments/application/ports/**'],
+      thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
+    },
   },
 });

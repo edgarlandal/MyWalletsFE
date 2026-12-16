@@ -1,4 +1,7 @@
-/** Provisional contracts from the frontend task; replace with generated OpenAPI types when available. */
+/**
+ * Contracts of the liabilities API (MyWalletsBE `app/modules/liabilities/presentation`). Cards live under /cards and
+ * loans under /debts; DebtHttpRepository routes by kind. Replace with generated OpenAPI types once the backend is redeployed.
+ */
 export type DebtKind = 'credit_card' | 'personal_loan' | 'auto_loan' | 'mortgage' | 'other';
 export type DebtStatus = 'active' | 'archived';
 export type CycleStatus = 'upcoming' | 'open_to_pay' | 'partially_paid' | 'minimum_paid' | 'paid' | 'overpaid' | 'overdue';
@@ -44,8 +47,8 @@ export type Debt = {
   status: DebtStatus;
   balance_origin: 'manual' | 'calculated' | 'reconciled';
   last_manually_updated_at: string | null;
-  annual_rate?: string | null;
-  rate_type?: 'nominal' | 'effective' | null;
+  monthly_payment: string;
+  notes: string | null;
   version: number;
 };
 
@@ -82,38 +85,49 @@ export type CursorPage<T> = { items: T[]; next_cursor: string | null; total: num
 export type DebtFilters = { kind?: DebtKind; status?: DebtStatus; cursor?: string; sort?: string; direction?: 'asc' | 'desc'; search?: string };
 export type NotificationFilters = { type?: NotificationType; status?: NotificationStatus; cursor?: string };
 
-// Request DTO assumptions: the source prompt specifies editable fields but not exact JSON bodies.
+/** Body of POST /cards | /debts (DebtCreate, extra fields forbidden). Rates are fractions (0.36 = 36 %). */
 export type DebtWriteInput = {
   name: string;
   kind: DebtKind;
   revolving: boolean;
   issuer_name: string;
   last_four_digits?: string | null;
-  currency: string;
+  currency: 'MXN';
   credit_limit?: string | null;
   original_amount?: string | null;
   current_balance: string;
   statement_day?: number | null;
   due_day?: number | null;
-  annual_rate?: string | null;
-  rate_type?: 'nominal' | 'effective' | null;
-  payment_amount?: string | null;
+  /** Value, unit, type and valid-from travel together or not at all. */
+  ordinary_rate?: string | null;
+  ordinary_rate_unit?: 'annual' | 'monthly' | null;
+  ordinary_rate_type?: 'nominal' | 'effective' | null;
+  ordinary_rate_valid_from?: string | null;
+  monthly_payment?: string;
   term_months?: number | null;
+  /** Loans: first upcoming payment date (YYYY-MM-DD). Not editable after creation. */
+  next_due_date?: string | null;
   notes?: string | null;
 };
 
+/** PATCH accepts a subset; the repository drops what DebtUpdate forbids. `expected_version` guards against 409. */
+export type DebtUpdateInput = Partial<DebtWriteInput> & { expected_version?: number };
+
+/** The backend derives statement and due dates from the card's statement_day/due_day. */
 export type StatementInput = {
-  statement_date: string;
-  due_date: string;
   statement_balance: string;
   minimum_payment: string;
   no_interest_payment: string;
 };
 
 export type PaymentInput = { amount: string; paid_on: string; source_account_id?: string | null; kind: PaymentKind; note?: string | null };
-export type InstallmentPlan = { id: string; debt_id: string; name: string; original_amount: string; monthly_payment: string; term_months: number; paid_installments: number; remaining_balance: string; status: 'active' | 'completed' };
-export type InstallmentPlanInput = { name: string; original_amount: string; monthly_payment: string; term_months: number; paid_installments: number };
-export type ReminderSettings = { statement_reminder_enabled: boolean; payment_reminder_enabled: boolean; days_before: number[]; monthly_recurrence: boolean; high_utilization_threshold: string | null };
-export type PaymentCalendarEntry = { debt_id: string; debt_name: string; type: 'statement' | 'payment'; date: string; amount: string | null; status: CycleStatus | null };
-export type Amortization = { items: Array<{ due_date: string; payment: string; principal: string; interest: string; remaining_balance: string }>; missing_inputs: string[]; assumptions: Record<string, string> };
+export type ItemList<T> = { items: T[] };
+/** Card MSI plans (only /cards has them). */
+export type InstallmentPlan = { id: string; name: string; original_amount: string; installment_amount: string; term_months: number; payments_made: number; remaining_balance: string };
+export type InstallmentPlanInput = { name: string; original_amount: string; installment_amount: string; term_months: number };
+/** UI shape; the repository maps it to the API's statement_offsets / due_offsets / enabled. */
+export type ReminderSettings = { statement_reminder_enabled: boolean; payment_reminder_enabled: boolean; days_before: number[]; high_utilization_threshold: string | null };
+export type PaymentCalendar = { statement_date: string | null; due_date: string | null; days_until_statement: number | null; days_until_due: number | null };
+/** Loans only (/debts/{id}/amortization). */
+export type Amortization = { items: Array<{ number: number; due_date: string; payment: string; principal: string; interest: string; remaining_balance: string }>; missing: string[]; assumptions: string[] };
 export type ApiErrorBody = { code: string; message: string; fields?: Array<{ field: string; message: string }>; request_id?: string };
