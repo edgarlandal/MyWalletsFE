@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type Ref } from 'react';
+import { useId, useRef, useState, type Ref } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { DayPicker } from 'react-day-picker';
 import { es } from 'react-day-picker/locale';
@@ -51,6 +51,9 @@ export function DateField({ label, value, onChange, onBlur, min, max, error, hin
   const autoId = useId();
   const fieldId = id ?? autoId;
   const [open, setOpen] = useState(false);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  // Inside a modal <dialog> everything outside it is inert, so the calendar must render within the dialog.
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
 
   const selected = parseCalendarDate(value);
   const minDate = parseCalendarDate(min);
@@ -66,9 +69,9 @@ export function DateField({ label, value, onChange, onBlur, min, max, error, hin
     setOpen(false);
   }
 
-  return <div className="field">
+  return <div className="field" ref={fieldRef}>
     <span className="date-field-label" id={`${fieldId}-label`}>{label}</span>
-    <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next) onBlur?.(); }}>
+    <Popover.Root open={open} onOpenChange={(next) => { if (next) setPortalContainer(fieldRef.current?.closest('dialog') ?? null); setOpen(next); if (!next) onBlur?.(); }}>
       <Popover.Trigger asChild>
         <button
           ref={ref} type="button" id={fieldId} className="date-field-trigger" disabled={disabled}
@@ -80,7 +83,7 @@ export function DateField({ label, value, onChange, onBlur, min, max, error, hin
           <CalendarDays size={17} aria-hidden="true" />
         </button>
       </Popover.Trigger>
-      <Popover.Portal>
+      <Popover.Portal container={portalContainer ?? undefined}>
         <Popover.Content className="date-field-popover" align="start" sideOffset={6} aria-label={t('calendar', { label })}>
           <DayPicker
             mode="single" locale={es} selected={selected} onSelect={(date) => choose(date ?? null)}

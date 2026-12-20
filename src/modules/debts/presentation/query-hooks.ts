@@ -11,6 +11,10 @@ export function useDebts(filters: DebtFilters) {
   return useQuery({ queryKey: debtQueryKeys.list(filters), queryFn: () => debtsModule.list(filters), staleTime: MONEY_DATA_STALE_TIME });
 }
 
+export function useDebtsSummary() {
+  return useQuery({ queryKey: debtQueryKeys.summary(), queryFn: () => debtsModule.summary(), staleTime: MONEY_DATA_STALE_TIME });
+}
+
 export function useDebtDetail(debtId: string) {
   return useQuery({ queryKey: debtQueryKeys.detail(debtId), queryFn: () => debtsModule.get(debtId), enabled: Boolean(debtId), staleTime: MONEY_DATA_STALE_TIME });
 }
@@ -21,10 +25,9 @@ export function useDebtResources(debtId: string) {
   const cycle = useQuery({ queryKey: debtQueryKeys.currentCycle(debtId), queryFn: () => debtsModule.currentCycle(debtId), enabled: Boolean(debtId), staleTime: MONEY_DATA_STALE_TIME });
   const payments = useQuery({ queryKey: debtQueryKeys.payments(debtId), queryFn: () => debtsModule.payments(debtId), enabled: Boolean(debtId), staleTime: MONEY_DATA_STALE_TIME });
   const calendar = useQuery({ queryKey: debtQueryKeys.calendar(debtId), queryFn: () => debtsModule.calendar(debtId), enabled: Boolean(debtId), staleTime: MONEY_DATA_STALE_TIME });
-  const plans = useQuery({ queryKey: debtQueryKeys.plans(debtId), queryFn: () => debtsModule.plans(debtId), enabled: Boolean(debtId), staleTime: MONEY_DATA_STALE_TIME });
   const reminders = useQuery({ queryKey: debtQueryKeys.reminders(debtId), queryFn: () => debtsModule.reminderSettings(debtId), enabled: Boolean(debtId), staleTime: MONEY_DATA_STALE_TIME });
   const amortization = useQuery({ queryKey: debtQueryKeys.amortization(debtId), queryFn: () => debtsModule.amortization(debtId), enabled: Boolean(debtId), staleTime: MONEY_DATA_STALE_TIME });
-  return { debt, cycles, cycle, payments, calendar, plans, reminders, amortization };
+  return { debt, cycles, cycle, payments, calendar, reminders, amortization };
 }
 
 function useDebtInvalidation(debtId?: string) {
@@ -40,7 +43,7 @@ function useDebtInvalidation(debtId?: string) {
 
 export function useCreateDebt() {
   const invalidate = useDebtInvalidation();
-  return useMutation({ mutationFn: (input: Parameters<typeof debtsModule.create>[0]) => debtsModule.create(input), onSuccess: invalidate });
+  return useMutation({ mutationFn: ({ input, idempotencyKey }: { input: Parameters<typeof debtsModule.create>[0]; idempotencyKey: string }) => debtsModule.create(input, idempotencyKey), onSuccess: invalidate });
 }
 
 export function useUpdateDebt(debtId: string) {

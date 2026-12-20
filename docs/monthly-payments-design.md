@@ -2,6 +2,8 @@
 
 Estado: **aprobado (2026-12-14)**. Entrega 2 (dominio, aplicación, infraestructura, MSW) implementada.
 
+> **Reemplazado (2026-12-19):** el backend real (`/api/v1/monthly-payments`: planes manual/purchase/deferral, calendario, pagar/desmarcar) sustituyó el contrato supuesto de este documento. El código vigente está en `src/modules/monthly-payments/`; lo de abajo queda como historia.
+
 Decisiones confirmadas: vista previa automática (debounce 400 ms, cancela la anterior); mes sin pagos → EmptyState / barra en $0.00;
 selector de mes sin límite al pasado; «Pagos mensuales» en la navegación tras «Tarjetas y deudas»; aviso de deuda total bajada en todo pago;
 se permiten dependencias shadcn/Radix; Storybook se instala en la entrega 6; Deudas no se refactoriza: sólo se amplían sus mocks (H1).

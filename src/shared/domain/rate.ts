@@ -13,7 +13,8 @@ export class Rate {
   }
 
   toApiString(): string {
-    return this.fraction.toString();
+    // toFixed() never switches to exponent notation (1e-8), which the API rejects.
+    return this.fraction.toFixed();
   }
 
   toPercentString(decimalPlaces = 2): string {

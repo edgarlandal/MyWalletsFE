@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import Decimal from 'decimal.js';
-import { addMonths, format, getDaysInMonth, setDate, subMonths } from 'date-fns';
-import { mockDebts, mockNotifications, mockPayments, mockPlans, mockReminderSettings } from './debt-fixtures';
+import { addDays, addMonths, format, getDaysInMonth, setDate, subMonths } from 'date-fns';
+import { mockDebts, mockNotifications, mockPayments, mockReminderSettings } from './debt-fixtures';
 import type { Debt, DebtCycle, DebtPayment } from '@/modules/debts/application/contracts';
 
 /** Mirrors the API: credit cards live under /cards, every other debt under /debts, with the same sub-routes. */
@@ -58,6 +58,43 @@ function cycleDates(debt: Debt) {
   let due = clamp(statement, debt.due_day ?? statementDay);
   if (due <= statement) due = clamp(addMonths(statement, 1), debt.due_day ?? statementDay);
   return { statement_date: format(statement, 'yyyy-MM-dd'), due_date: format(due, 'yyyy-MM-dd') };
+}
+
+/** Same totals GET /debts/summary computes: active debts only, upcoming dues within 30 days. */
+function debtsSummary() {
+  const asOf = today();
+  const windowEnd = format(addDays(new Date(), 30), 'yyyy-MM-dd');
+  const active = mockDebts.filter((debt) => debt.status === 'active');
+  const cards = active.filter((debt) => debt.kind === 'credit_card');
+  const loans = active.filter((debt) => debt.kind !== 'credit_card');
+  const sum = (values: Array<string | null | undefined>) => values.reduce((total, value) => total.plus(value ?? 0), new Decimal(0));
+  const due = active.filter((debt) => debt.next_due_date && debt.next_due_date >= asOf && debt.next_due_date <= windowEnd)
+    .sort((a, b) => a.next_due_date!.localeCompare(b.next_due_date!));
+  const minimumOf = (debt: Debt) => debt.current_cycle ? Decimal.max(0, new Decimal(debt.current_cycle.minimum_payment ?? 0).minus(debt.current_cycle.total_paid ?? 0)).toFixed(2) : null;
+  const upcoming = due.map((debt) => ({
+    debt_id: debt.id, name: debt.name, kind: debt.kind, due_date: debt.next_due_date!, days_until_due: debt.days_until_due ?? 0,
+    minimum_remaining: debt.kind === 'credit_card' ? minimumOf(debt) : null,
+    no_interest_remaining: debt.kind === 'credit_card' ? debt.current_cycle?.remaining_no_interest ?? null : null,
+    monthly_payment: debt.kind === 'credit_card' ? null : debt.monthly_payment, cycle_status: debt.current_cycle?.status ?? null,
+  }));
+  const limit = sum(cards.map((debt) => debt.credit_limit));
+  const cardBalance = sum(cards.map((debt) => debt.current_balance));
+  const first = upcoming[0];
+  return {
+    currency: 'MXN', as_of: asOf,
+    counts: { cards: cards.length, loans: loans.length, overdue: active.filter((debt) => debt.current_cycle?.status === 'overdue').length, missing_statement: cards.filter((debt) => !debt.current_cycle).length },
+    total_balance: sum(active.map((debt) => debt.current_balance)).toFixed(2), credit_balance_total: sum(active.map((debt) => debt.credit_balance)).toFixed(2),
+    cards: { total_balance: cardBalance.toFixed(2), total_credit_limit: limit.toFixed(2), available_credit: limit.minus(cardBalance).toFixed(2), utilization: limit.isZero() ? null : cardBalance.div(limit).toFixed(4) },
+    loans: { total_balance: sum(loans.map((debt) => debt.current_balance)).toFixed(2), monthly_payment_total: sum(loans.map((debt) => debt.monthly_payment)).toFixed(2) },
+    this_period: {
+      window_end: windowEnd,
+      minimum_remaining_total: sum(upcoming.map((item) => item.minimum_remaining)).toFixed(2),
+      no_interest_remaining_total: sum(upcoming.map((item) => item.no_interest_remaining)).toFixed(2),
+      loan_payments_total: sum(upcoming.map((item) => item.monthly_payment)).toFixed(2),
+    },
+    next_due: first ? { debt_id: first.debt_id, name: first.name, kind: first.kind, due_date: first.due_date, days_until_due: first.days_until_due, amount_due: first.no_interest_remaining ?? first.monthly_payment ?? '0.00', minimum_remaining: first.minimum_remaining } : null,
+    upcoming: upcoming.slice(0, 5),
+  };
 }
 
 function handlersFor(base: Base) {
@@ -197,16 +234,7 @@ function handlersFor(base: Base) {
       http.get(`${root}/:debtId/amortization`, ({ params }) => (find(params.debtId)
         ? HttpResponse.json({ items: [], missing: ['ordinary_rate', 'term_months'], assumptions: [] })
         : notFound())),
-    ] : [
-      http.get(`${root}/:debtId/installment-plans`, ({ params }) => HttpResponse.json({ items: mockPlans.filter((plan) => plan.debt_id === params.debtId) })),
-      http.post(`${root}/:debtId/installment-plans`, async ({ params, request }) => {
-        if (!find(params.debtId)) return notFound();
-        const input = await request.json() as { name: string; original_amount: string; installment_amount: string; term_months: number };
-        const plan = { ...input, id: crypto.randomUUID(), debt_id: String(params.debtId), payments_made: 0, remaining_balance: input.original_amount };
-        mockPlans.unshift(plan);
-        return HttpResponse.json(plan, { status: 201 });
-      }),
-    ]),
+    ] : []),
     http.get(`${root}/:debtId/reminder-settings`, () => HttpResponse.json(mockReminderSettings)),
     http.put(`${root}/:debtId/reminder-settings`, async ({ request }) => {
       Object.assign(mockReminderSettings, await request.json());
@@ -216,6 +244,8 @@ function handlersFor(base: Base) {
 }
 
 export const debtHandlers = [
+  // Before /debts/:debtId, like the API, so 'summary' is not read as an id.
+  http.get('/api/v1/debts/summary', () => HttpResponse.json(debtsSummary())),
   ...BASES.flatMap(handlersFor),
   http.get('/api/v1/notifications', () => HttpResponse.json({ items: mockNotifications })),
   http.post('/api/v1/notifications/:notificationId/read', ({ params }) => {

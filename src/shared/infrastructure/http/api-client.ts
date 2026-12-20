@@ -5,6 +5,14 @@ const statusKinds: Record<number, AppErrorKind> = {
   409: 'conflict', 422: 'validation', 429: 'rateLimited',
 };
 
+/** Error body every backend endpoint returns. */
+export type ApiError = {
+  code: 'unauthorized' | 'conflict' | 'validation_error' | 'not_found' | 'forbidden' | (string & {});
+  message: string;
+  fields?: { field: string; message: string }[];
+  request_id?: string;
+};
+
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   // new Headers() keeps entries from a Headers instance; spreading one would drop them (e.g. Idempotency-Key).
@@ -19,6 +27,12 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
   }
 
   if (!response.ok) {
+    // Expired/revoked session: the BFF already cleared the cookie. A login 401 means bad credentials instead.
+    if (response.status === 401 && path.replace(/^\//, '') !== 'auth/login' && typeof window !== 'undefined') {
+      // Route handler, not a page: a full load also drops every cached query of the old session.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign('/api/session-expired');
+    }
     const body: unknown = await response.json().catch(() => null);
     const payload = typeof body === 'object' && body !== null ? body as Record<string, unknown> : {};
     const detail = typeof payload.message === 'string' ? payload.message

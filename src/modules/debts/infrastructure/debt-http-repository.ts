@@ -5,7 +5,7 @@ import type { DebtReader } from '../application/ports/debt-reader';
 import type { DebtWriter } from '../application/ports/debt-writer';
 import type {
   Amortization, CursorPage, Debt, DebtCycle, DebtFilters, DebtKind, DebtNotification, DebtPayment, DebtUpdateInput, DebtWriteInput,
-  InstallmentPlan, InstallmentPlanInput, ItemList, NotificationFilters, PaymentCalendar, PaymentInput, ReminderSettings, StatementInput,
+  ItemList, NotificationFilters, PaymentCalendar, PaymentInput, ReminderSettings, StatementInput, DebtsSummary,
 } from '../application/contracts';
 
 /** The API serves credit cards under /cards and every other debt under /debts, with the same sub-routes. */
@@ -117,6 +117,8 @@ export class DebtHttpRepository implements DebtReader, DebtWriter {
     };
   }
 
+  summary(): Promise<DebtsSummary> { return apiRequest<DebtsSummary>('debts/summary'); }
+
   async get(debtId: string): Promise<Debt> {
     const known = this.bases.get(debtId);
     if (known) return this.remember(await apiRequest<Debt>(`${known}/${segment(debtId)}`));
@@ -136,11 +138,6 @@ export class DebtHttpRepository implements DebtReader, DebtWriter {
   async amortization(debtId: string): Promise<Amortization> {
     if (await this.base(debtId) === 'cards') return { items: [], missing: [], assumptions: [] };
     return apiRequest<Amortization>(`debts/${segment(debtId)}/amortization`);
-  }
-
-  async installmentPlans(debtId: string): Promise<InstallmentPlan[]> {
-    if (await this.base(debtId) === 'debts') return [];
-    return (await apiRequest<ItemList<InstallmentPlan>>(`cards/${segment(debtId)}/installment-plans`)).items;
   }
 
   async reminderSettings(debtId: string) {
@@ -187,10 +184,6 @@ export class DebtHttpRepository implements DebtReader, DebtWriter {
 
   async applyCreditBalance(debtId: string, amount: string, cycleId: string, idempotencyKey: string) {
     return apiRequest<DebtCycle>(await this.path(debtId, `/credit-balance/apply${queryString({ cycle_id: cycleId })}`), send('POST', { amount }, idempotencyKey));
-  }
-
-  async createInstallmentPlan(debtId: string, input: InstallmentPlanInput) {
-    return apiRequest<InstallmentPlan>(`cards/${segment(debtId)}/installment-plans`, send('POST', input));
   }
 
   async updateReminderSettings(debtId: string, input: ReminderSettings) {

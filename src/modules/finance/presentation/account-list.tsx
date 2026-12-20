@@ -13,7 +13,7 @@ import { financeClientModule } from '@/modules/finance/client-module';
 import { formatMoney } from '@/shared/domain/money';
 import { Rate } from '@/shared/domain/rate';
 
-function createEditAccountSchema(messages: { nameRequired: string; productRequired: string; rateInvalid: string }) {
+function createEditAccountSchema(messages: { nameRequired: string; productRequired: string; rateInvalid: string; balanceInvalid: string }) {
   return z.object({
     name: z.string().trim().min(1, messages.nameRequired).max(120),
     productType: z.string().trim().min(1, messages.productRequired).max(40),
@@ -21,6 +21,7 @@ function createEditAccountSchema(messages: { nameRequired: string; productRequir
       (value) => /^\d+(\.\d{1,8})?$/.test(value) && new Decimal(value).lessThanOrEqualTo(100),
       messages.rateInvalid,
     ),
+    balance: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, messages.balanceInvalid),
     rateType: z.enum(['nominal', 'effective']),
     status: z.enum(['active', 'archived']),
   });
@@ -37,12 +38,14 @@ function AccountEditForm({ account, onCancel }: { account: Account; onCancel: ()
     nameRequired: t('nameRequired'),
     productRequired: t('productRequired'),
     rateInvalid: t('rateInvalid'),
+    balanceInvalid: t('balanceInvalid'),
   });
   const form = useForm<EditAccountValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       name: account.name,
       productType: account.product_type,
+      balance: new Decimal(account.balance).toFixed(2),
       ratePercent: Rate.fromApiString(account.annual_rate).toPercentString(8),
       rateType: account.rate_type === 'effective' ? 'effective' : 'nominal',
       status: account.is_archived ? 'archived' : 'active',
@@ -59,6 +62,9 @@ function AccountEditForm({ account, onCancel }: { account: Account; onCancel: ()
         rate_type: values.rateType,
         is_archived: values.status === 'archived',
       });
+      if (!new Decimal(values.balance).equals(account.balance)) {
+        await financeClientModule.adjustBalance(account.id, { balance: values.balance, note: t('balanceAdjustmentNote') });
+      }
       setSuccess(t('saved'));
       router.refresh();
     } catch (cause) {
@@ -73,6 +79,7 @@ function AccountEditForm({ account, onCancel }: { account: Account; onCancel: ()
     <div className="edit-fields">
       <div className="field"><label htmlFor={`${id}-name`}>{t('name')}</label><input id={`${id}-name`} aria-describedby={form.formState.errors.name ? `${id}-name-error` : undefined} {...form.register('name')} />{form.formState.errors.name && <small id={`${id}-name-error`} className="form-error">{form.formState.errors.name.message}</small>}</div>
       <div className="field"><label htmlFor={`${id}-product`}>{t('productType')}</label><input id={`${id}-product`} aria-describedby={form.formState.errors.productType ? `${id}-product-error` : undefined} {...form.register('productType')} />{form.formState.errors.productType && <small id={`${id}-product-error`} className="form-error">{form.formState.errors.productType.message}</small>}</div>
+      <div className="field"><label htmlFor={`${id}-balance`}>{t('balance', { currency: account.currency })}</label><input id={`${id}-balance`} inputMode="decimal" aria-describedby={form.formState.errors.balance ? `${id}-balance-error` : undefined} {...form.register('balance')} />{form.formState.errors.balance && <small id={`${id}-balance-error`} className="form-error">{form.formState.errors.balance.message}</small>}</div>
       <div className="field"><label htmlFor={`${id}-rate`}>{t('annualRate')}</label><input id={`${id}-rate`} inputMode="decimal" aria-describedby={form.formState.errors.ratePercent ? `${id}-rate-error` : `${id}-rate-help`} {...form.register('ratePercent')} /><small id={`${id}-rate-help`} className="muted">{t('rateHelp')}</small>{form.formState.errors.ratePercent && <small id={`${id}-rate-error`} className="form-error">{form.formState.errors.ratePercent.message}</small>}</div>
       <div className="field"><label htmlFor={`${id}-rate-type`}>{t('rateType')}</label><select id={`${id}-rate-type`} {...form.register('rateType')}><option value="nominal">{t('nominal')}</option><option value="effective">{t('effective')}</option></select></div>
       <div className="field"><label htmlFor={`${id}-status`}>{t('status')}</label><select id={`${id}-status`} {...form.register('status')}><option value="active">{t('active')}</option><option value="archived">{t('archived')}</option></select></div>

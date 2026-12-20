@@ -2,6 +2,8 @@
  * Contracts of the liabilities API (MyWalletsBE `app/modules/liabilities/presentation`). Cards live under /cards and
  * loans under /debts; DebtHttpRepository routes by kind. Replace with generated OpenAPI types once the backend is redeployed.
  */
+import type { components } from '@/shared/infrastructure/api-types/schema';
+
 export type DebtKind = 'credit_card' | 'personal_loan' | 'auto_loan' | 'mortgage' | 'other';
 export type DebtStatus = 'active' | 'archived';
 export type CycleStatus = 'upcoming' | 'open_to_pay' | 'partially_paid' | 'minimum_paid' | 'paid' | 'overpaid' | 'overdue';
@@ -123,11 +125,11 @@ export type StatementInput = {
 export type PaymentInput = { amount: string; paid_on: string; source_account_id?: string | null; kind: PaymentKind; note?: string | null };
 export type ItemList<T> = { items: T[] };
 /** Card MSI plans (only /cards has them). */
-export type InstallmentPlan = { id: string; name: string; original_amount: string; installment_amount: string; term_months: number; payments_made: number; remaining_balance: string };
-export type InstallmentPlanInput = { name: string; original_amount: string; installment_amount: string; term_months: number };
 /** UI shape; the repository maps it to the API's statement_offsets / due_offsets / enabled. */
 export type ReminderSettings = { statement_reminder_enabled: boolean; payment_reminder_enabled: boolean; days_before: number[]; high_utilization_threshold: string | null };
 export type PaymentCalendar = { statement_date: string | null; due_date: string | null; days_until_statement: number | null; days_until_due: number | null };
 /** Loans only (/debts/{id}/amortization). */
 export type Amortization = { items: Array<{ number: number; due_date: string; payment: string; principal: string; interest: string; remaining_balance: string }>; missing: string[]; assumptions: string[] };
 export type ApiErrorBody = { code: string; message: string; fields?: Array<{ field: string; message: string }>; request_id?: string };
+
+export type DebtsSummary = components['schemas']['DebtsSummaryResponse'];

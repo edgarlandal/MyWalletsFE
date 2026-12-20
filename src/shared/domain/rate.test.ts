@@ -12,5 +12,6 @@ describe('Rate', () => {
 
   it('preserves small decimal rates', () => {
     expect(Rate.fromPercentString('0.0001').toApiString()).toBe('0.000001');
+    expect(Rate.fromPercentString('0.000001').toApiString()).toBe('0.00000001');
   });
 });

@@ -51,7 +51,6 @@ describe('DebtHttpRepository against the cards/debts API', () => {
 
   it('keeps card-only and loan-only resources to their kind without calling the API', async () => {
     const repository = new DebtHttpRepository();
-    expect(await repository.installmentPlans(LOAN)).toEqual([]);
     expect(await repository.amortization(CARD)).toEqual({ items: [], missing: [], assumptions: [] });
     expect((await repository.amortization(LOAN)).missing.length).toBeGreaterThan(0);
   });

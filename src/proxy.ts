@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const protectedRoutes = ['/dashboard', '/accounts', '/ledger', '/debts', '/notifications'];
+const protectedRoutes = ['/dashboard', '/accounts', '/ledger', '/debts', '/notifications', '/settings'];
 
 export function proxy(request: NextRequest) {
   const isProtected = protectedRoutes.some((route) => request.nextUrl.pathname.startsWith(route));
@@ -16,4 +16,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ['/dashboard/:path*', '/accounts/:path*', '/ledger/:path*', '/debts/:path*', '/notifications/:path*', '/login', '/register'] };
+export const config = { matcher: ['/dashboard/:path*', '/accounts/:path*', '/ledger/:path*', '/debts/:path*', '/notifications/:path*', '/settings/:path*', '/login', '/register'] };

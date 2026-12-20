@@ -20,6 +20,9 @@ async function proxy(request: NextRequest, context: RouteContext) {
   const headers = new Headers({ Accept: 'application/json', 'X-Request-ID': requestId });
   const contentType = request.headers.get('content-type');
   if (contentType) headers.set('Content-Type', contentType);
+  // The API requires it on creates (cards, debts, payments); without it every POST is a 422.
+  const idempotencyKey = request.headers.get('idempotency-key');
+  if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
   if (token && !isLogin && !isRegister) headers.set('Authorization', `Bearer ${token}`);
 
   let upstream: Response;

@@ -1,19 +1,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Decimal from 'decimal.js';
 import { useTranslations } from 'next-intl';
 import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
+import { toast } from 'sonner';
 import type { Debt, DebtKind, DebtWriteInput } from '../application/contracts';
 import { DEBT_KIND_CONFIGURATION, type DebtFormField } from '../domain/debt-kind-config';
 import { useCreateDebt, useUpdateDebt } from './query-hooks';
 import { Rate } from '@/shared/domain/rate';
 import { AppError } from '@/shared/domain/errors';
 import { DateField, parseCalendarDate, toCalendarString } from '@/shared/presentation/date-field';
+import { ModalDialog } from '@/shared/presentation/modal-dialog';
 
-type DebtFormValues = {
+export type DebtFormValues = {
   name: string; issuerName: string; kind: DebtKind; currency: 'MXN'; lastFour: string;
   creditLimit: string; originalAmount: string; currentBalance: string; statementDay: string; dueDay: string; nextDueDate: string;
   ratePercent: string; rateType: 'nominal' | 'effective'; monthlyPayment: string; termMonths: string;
@@ -28,7 +31,7 @@ const debtFormFieldMap: Partial<Record<string, FieldPath<DebtFormValues>>> = {
   next_due_date: 'nextDueDate',
 };
 
-function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digits' | 'day' | 'date', string>, editing: boolean) {
+export function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digits' | 'day' | 'date' | 'monthlyPayment', string>, editing: boolean) {
   return z.object({
     name: z.string().trim().min(1, messages.required).max(120),
     issuerName: z.string().trim().min(1, messages.required).max(120),
@@ -41,7 +44,7 @@ function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digit
     statementDay: z.string().refine((value) => value === '' || (/^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 31), messages.day),
     dueDay: z.string().refine((value) => value === '' || (/^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 31), messages.day),
     nextDueDate: z.string().refine((value) => value === '' || parseCalendarDate(value) !== undefined, messages.date),
-    ratePercent: z.string().refine((value) => value === '' || /^\d+(\.\d{1,8})?$/.test(value), messages.rate),
+    ratePercent: z.string().refine((value) => value === '' || /^\d+(\.\d{1,6})?$/.test(value), messages.rate),
     rateType: z.enum(['nominal', 'effective']),
     notes: z.string().max(500),
     monthlyPayment: z.string().refine((value) => value === '' || decimalPattern.test(value), messages.money),
@@ -57,6 +60,10 @@ function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digit
     for (const field of fields) {
       const input = required[field];
       if (input && values[input] === '') context.addIssue({ code: 'custom', path: [input], message: messages.required });
+    }
+    if ((fields as readonly DebtFormField[]).includes('monthlyPayment') && decimalPattern.test(values.monthlyPayment)
+      && decimalPattern.test(values.currentBalance) && new Decimal(values.monthlyPayment).gt(values.currentBalance)) {
+      context.addIssue({ code: 'custom', path: ['monthlyPayment'], message: messages.monthlyPayment });
     }
   });
 }
@@ -75,8 +82,15 @@ const fieldConfigs: Partial<Record<DebtFormField, FieldConfig>> = {
   termMonths: { label: 'termMonths', kind: 'day', formKey: 'termMonths' },
 };
 
-function toWriteInput(values: DebtFormValues): DebtWriteInput {
+type Attempt = { body: string; key: string };
+export function nextAttempt(previous: Attempt | null, body: string): Attempt {
+  return previous?.body === body ? previous : { body, key: crypto.randomUUID() };
+}
+
+export function toWriteInput(values: DebtFormValues): DebtWriteInput {
   const config = DEBT_KIND_CONFIGURATION[values.kind];
+  // Fields of another kind keep their values after switching kind; sending them gets a 422 (e.g. credit_limit on a loan).
+  const shown = new Set<DebtFormField>(config.formFields);
   const input: DebtWriteInput = {
     name: values.name,
     kind: values.kind,
@@ -85,21 +99,21 @@ function toWriteInput(values: DebtFormValues): DebtWriteInput {
     currency: values.currency,
     current_balance: values.currentBalance,
   };
-  if (values.lastFour) input.last_four_digits = values.lastFour;
-  if (values.creditLimit) input.credit_limit = values.creditLimit;
-  if (values.originalAmount) input.original_amount = values.originalAmount;
-  if (values.statementDay) input.statement_day = Number(values.statementDay);
-  if (values.dueDay) input.due_day = Number(values.dueDay);
-  if (values.ratePercent) {
+  if (shown.has('lastFour') && values.lastFour) input.last_four_digits = values.lastFour;
+  if (shown.has('creditLimit') && values.creditLimit) input.credit_limit = values.creditLimit;
+  if (shown.has('originalAmount') && values.originalAmount) input.original_amount = values.originalAmount;
+  if (shown.has('statementDay') && values.statementDay) input.statement_day = Number(values.statementDay);
+  if (shown.has('dueDay') && values.dueDay) input.due_day = Number(values.dueDay);
+  if (shown.has('ratePercent') && values.ratePercent) {
     // The API takes the rate as a fraction and needs unit, type and valid-from together; the form captures an annual rate valid from today.
     input.ordinary_rate = Rate.fromPercentString(values.ratePercent).toApiString();
     input.ordinary_rate_unit = 'annual';
     input.ordinary_rate_type = values.rateType;
     input.ordinary_rate_valid_from = toCalendarString(new Date());
   }
-  if (values.monthlyPayment) input.monthly_payment = values.monthlyPayment;
-  if (values.nextDueDate) input.next_due_date = values.nextDueDate;
-  if (values.termMonths) input.term_months = Number(values.termMonths);
+  if (shown.has('monthlyPayment') && values.monthlyPayment) input.monthly_payment = values.monthlyPayment;
+  if (shown.has('nextDueDate') && values.nextDueDate) input.next_due_date = values.nextDueDate;
+  if (shown.has('termMonths') && values.termMonths) input.term_months = Number(values.termMonths);
   if (values.notes) input.notes = values.notes;
   return input;
 }
@@ -109,7 +123,7 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
   const [serverError, setServerError] = useState('');
   const createMutation = useCreateDebt();
   const updateMutation = useUpdateDebt(debt?.id ?? '');
-  const schema = buildDebtSchema({ required: t('errorRequired'), money: t('errorMoney'), rate: t('errorRate'), digits: t('errorDigits'), day: t('errorDay'), date: t('dateRequired') }, Boolean(debt));
+  const schema = buildDebtSchema({ required: t('errorRequired'), money: t('errorMoney'), rate: t('errorRate'), digits: t('errorDigits'), day: t('errorDay'), date: t('dateRequired'), monthlyPayment: t('errorMonthlyPayment') }, Boolean(debt));
   const form = useForm<DebtFormValues>({
     resolver: zodResolver(schema),
     defaultValues: debt ? {
@@ -128,6 +142,8 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
   const kind = useWatch({ control: form.control, name: 'kind' });
   const config = DEBT_KIND_CONFIGURATION[kind];
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  // One key per payload: retries of the same data reuse it (no duplicates); edited data gets a new one (reusing it is a 409).
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
 
   useEffect(() => {
     if (!form.formState.isDirty) return;
@@ -147,8 +163,16 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
     setServerError('');
     const input = toWriteInput(values);
     try {
-      if (debt) await updateMutation.mutateAsync({ ...input, expected_version: debt.version });
-      else await createMutation.mutateAsync(input);
+      if (debt) {
+        await updateMutation.mutateAsync({ ...input, expected_version: debt.version });
+        toast.success(t('updated'));
+      }
+      else {
+        const next = nextAttempt(attempt, JSON.stringify(input));
+        setAttempt(next);
+        await createMutation.mutateAsync({ input, idempotencyKey: next.key });
+        toast.success(t('createdNamed', { name: input.name }));
+      }
       onClose();
     } catch (error) {
       if (error instanceof AppError && error.fields.length) {
@@ -162,7 +186,9 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
           const target = debtFormFieldMap[firstField.field];
           if (target) form.setFocus(target);
         }
-        if (!matchedField) setServerError(error.message);
+        // Cross-field rules arrive with an empty field name; their message says what to fix.
+        const unmatched = error.fields.filter((field) => !debtFormFieldMap[field.field]).map((field) => field.message.replace(/^Value error, /, ''));
+        if (!matchedField || unmatched.length) setServerError(unmatched.length ? unmatched.join(' ') : error.message);
       } else setServerError(error instanceof Error ? error.message : t('loadError'));
     }
   }
@@ -184,8 +210,7 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
   }
 
   const kindLabels: Record<DebtKind, string> = { credit_card: t('kinds.credit_card'), personal_loan: t('kinds.personal_loan'), auto_loan: t('kinds.auto_loan'), mortgage: t('kinds.mortgage'), other: t('kinds.other') };
-  return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}>
-    <section className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="debt-form-title">
+  return <ModalDialog labelledBy="debt-form-title" onClose={requestClose} closeOnBackdrop>
       <div className="panel-head"><h2 id="debt-form-title">{debt ? t('editTitle') : t('createTitle')}</h2><button type="button" className="icon-button" onClick={requestClose} aria-label={t('cancel')}><X size={17} /></button></div>
       <form onSubmit={form.handleSubmit(submit)} noValidate>
         <div className="edit-fields">
@@ -199,6 +224,5 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
         {serverError && <p role="alert" className="form-error">{serverError}</p>}
         <div className="edit-actions"><button type="button" className="button secondary" onClick={requestClose}>{t('cancel')}</button><button className="button" disabled={isSaving}>{isSaving ? t('saving') : debt ? t('saveChanges') : t('save')}</button></div>
       </form>
-    </section>
-  </div>;
+  </ModalDialog>;
 }

@@ -7,15 +7,21 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { identityModule } from "@/modules/identity/module";
+import { AppError } from "@/shared/domain/errors";
+
+export const passwordSchema = z
+  .string()
+  .min(12, "Usa al menos 12 caracteres.")
+  .max(128, "Usa como máximo 128 caracteres.");
 
 const loginSchema = z.object({
   email: z.email("Escribe un correo válido."),
-  password: z.string().min(1, "Escribe tu contraseña."),
+  password: passwordSchema,
 });
 const registerSchema = z
   .object({
     email: z.email("Escribe un correo válido."),
-    password: z.string().min(12, "Usa al menos 12 caracteres.").max(128),
+    password: passwordSchema,
     confirmation: z.string(),
   })
   .refine((value) => value.password === value.confirmation, {
@@ -55,6 +61,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       );
       router.refresh();
     } catch (error) {
+      if (error instanceof AppError) {
+        for (const { field, message: fieldMessage } of error.fields) {
+          if (field === "email" || field === "password") form.setError(field, { type: "server", message: fieldMessage });
+        }
+      }
       setMessage(
         error instanceof Error ? error.message : "No se pudo iniciar sesión.",
       );

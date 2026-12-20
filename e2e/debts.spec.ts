@@ -25,18 +25,21 @@ test('creates a debt, captures its cycle, pays, records overpayment, and reads t
   await page.getByLabel('Saldo al corte (MXN)').fill('100.00');
   await page.getByLabel('Pago mínimo (MXN)').fill('10.00');
   await page.getByLabel('Pago para no generar intereses (MXN)').fill('100.00');
-  await page.getByRole('button', { name: 'Guardar deuda' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar estado de cuenta' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
 
   await page.getByRole('button', { name: 'Registrar pago' }).click();
   await page.getByLabel('Monto del pago (MXN)').fill('100.00');
   await pickDate(page, 'Fecha de pago', '2026-12-13');
-  await page.getByRole('button', { name: 'Guardar deuda' }).click();
-  await expect(page.getByText('Pagado')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Registrar pago' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('Pagado', { exact: true }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Registrar pago' }).click();
   await page.getByLabel('Monto del pago (MXN)').fill('10.00');
   await pickDate(page, 'Fecha de pago', '2026-12-13');
-  await page.getByRole('button', { name: 'Guardar deuda' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Registrar pago' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Saldo a favor' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Abrir notificaciones' }).click();

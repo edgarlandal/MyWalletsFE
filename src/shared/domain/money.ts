@@ -28,5 +28,7 @@ export function formatMoney(value: string, currency = 'MXN'): string {
   const unsignedInteger = isNegative ? integerPart.slice(1) : integerPart;
   const grouped = unsignedInteger.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const sign = isNegative ? '-' : '';
-  return `${sign}${currency} ${grouped}.${decimalPart.replace('.', ',')}`;
+  // Pesos read as "$12,500.30" in Mexico; other currencies keep their ISO code so they never pass for pesos.
+  const symbol = currency === 'MXN' ? '$' : `${currency} `;
+  return `${sign}${symbol}${grouped}.${decimalPart}`;
 }

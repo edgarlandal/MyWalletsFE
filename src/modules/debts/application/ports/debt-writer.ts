@@ -1,4 +1,4 @@
-import type { Debt, DebtPayment, DebtUpdateInput, DebtWriteInput, InstallmentPlan, InstallmentPlanInput, PaymentInput, ReminderSettings, StatementInput } from '../contracts';
+import type { Debt, DebtPayment, DebtUpdateInput, DebtWriteInput, PaymentInput, ReminderSettings, StatementInput } from '../contracts';
 
 export interface DebtWriter {
   create(input: DebtWriteInput, idempotencyKey: string): Promise<Debt>;
@@ -10,7 +10,6 @@ export interface DebtWriter {
   /** The API requires a reason for its audit trail. */
   voidPayment(debtId: string, paymentId: string, reason: string): Promise<void>;
   applyCreditBalance(debtId: string, amount: string, cycleId: string, idempotencyKey: string): Promise<Debt['current_cycle']>;
-  createInstallmentPlan(debtId: string, input: InstallmentPlanInput): Promise<InstallmentPlan>;
   updateReminderSettings(debtId: string, input: ReminderSettings): Promise<ReminderSettings>;
   markNotificationRead(notificationId: string): Promise<void>;
   /** `until` is a calendar date (YYYY-MM-DD). */

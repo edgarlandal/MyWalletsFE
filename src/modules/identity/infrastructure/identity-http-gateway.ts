@@ -9,4 +9,8 @@ export class IdentityHttpGateway implements IdentityGateway {
   async login(credentials: Credentials) {
     await apiRequest('auth/login', { method: 'POST', body: JSON.stringify(credentials) });
   }
+
+  async changePassword(newPassword: string) {
+    await apiRequest('auth/change-password', { method: 'POST', body: JSON.stringify({ new_password: newPassword }) });
+  }
 }

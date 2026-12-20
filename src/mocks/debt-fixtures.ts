@@ -1,4 +1,4 @@
-import type { Debt, DebtNotification, DebtPayment, InstallmentPlan } from '@/modules/debts/application/contracts';
+import type { Debt, DebtNotification, DebtPayment } from '@/modules/debts/application/contracts';
 
 export const mockDebts: Debt[] = [
   {
@@ -27,6 +27,5 @@ export const mockNotifications: DebtNotification[] = [
   { id: 'n1000000-0000-4000-8000-000000000002', type: 'statement_cut_upcoming', debt_id: mockDebts[0]!.id, cycle_id: null, title: 'Corte de prueba próximo', message: 'Captura el estado de cuenta cuando lo recibas.', due_date: '2026-12-20', status: 'sent', snoozed_until: null, created_at: '2026-12-12T12:00:00Z' },
 ];
 
-export const mockPlans: Array<InstallmentPlan & { debt_id: string }> = [];
 /** Stored in the API shape (offsets per reminder kind), as the backend returns it. */
 export const mockReminderSettings = { statement_offsets: [7, 3, 1], due_offsets: [7, 3, 1], high_utilization_threshold: '0.8000', enabled: true };
