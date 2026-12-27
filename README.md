@@ -5,18 +5,18 @@ Interfaz web para el libro de finanzas personales MyWallets. Usa Next.js App Rou
 ## Requisitos
 
 - Node.js 22 o compatible con la versión de Next fijada en `pnpm-lock.yaml`.
-- Corepack y Docker Desktop si se desea levantar la plataforma completa.
-- API hermana en `../MyWalletsBE` para ejecutar Docker Compose desde este proyecto.
+- Corepack, para instalar las dependencias con la versión fijada de pnpm.
+- API de `../MyWalletsBE` en marcha; se levanta desde ese proyecto.
 
 ## Desarrollo local
 
 ```powershell
 corepack pnpm install
 Copy-Item .env.example .env.local
-corepack pnpm dev
+npm run dev
 ```
 
-El frontend queda en `http://localhost:3000` y la API esperada en `http://localhost:8000`. Puedes levantar la aplicación completa desde esta carpeta con `docker compose up --build`; el compose crea servicios `web`, `api` y PostgreSQL. Define `JWT_SECRET_KEY` y `POSTGRES_PASSWORD` en el entorno para un entorno que no sea local.
+El frontend queda en `http://localhost:3000` y la API esperada en `http://localhost:8000`. En producción, define `SESSION_COOKIE_SECURE=true` y sirve la aplicación por HTTPS.
 
 ## Flujos disponibles
 
@@ -29,11 +29,11 @@ El backend actual no tiene verificación de correo, refresh token, recuperación
 ## Comandos
 
 ```powershell
-corepack pnpm dev
-corepack pnpm build
-corepack pnpm lint
-corepack pnpm typecheck
-corepack pnpm api:generate
+npm run dev
+npm run build
+npm run lint
+npm run typecheck
+npm run api:generate
 ```
 
 `api:generate` requiere que el backend esté disponible en `http://localhost:8000/openapi.json`. Para apuntar a otro origen, establece la variable `API_OPENAPI_URL` antes de ejecutar el comando. El esquema generado se guarda en `src/shared/infrastructure/api-types/schema.d.ts` y no debe editarse manualmente.

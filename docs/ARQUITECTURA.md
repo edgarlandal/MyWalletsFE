@@ -66,7 +66,6 @@ La interfaz actual usa componentes accesibles propios sobre HTML semántico; la 
 - **Acoplamiento a contratos existentes:** se conecta con los endpoints que el backend sí ofrece, sin simular características ausentes.
 - **Presentación y reglas separadas:** la precisión contable queda bajo control del backend y los formatos monetarios no se calculan con `number` para operaciones.
 - **Server Components para lecturas iniciales:** resumen/cuentas/libro se cargan desde servidor y no exponen credenciales.
-- **Despliegue reproducible:** Docker Compose levanta web, API y PostgreSQL desde los repositorios hermanos.
 - **Base modular:** los límites por identidad/finanzas y los contratos facilitan ampliar cada capacidad de forma independiente.
 
 ## Costos y contras
