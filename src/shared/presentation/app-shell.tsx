@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CalendarRange, ChartNoAxesCombined, CreditCard, KeyRound, Landmark, LogOut, WalletCards } from 'lucide-react';
+import { BookOpen, CalendarRange, ChartNoAxesCombined, CreditCard, HandCoins, KeyRound, Landmark, LogOut, WalletCards } from 'lucide-react';
 import { NotificationCenter } from '@/modules/debts';
 
 const links = [
@@ -14,6 +14,7 @@ const links = [
   { href: '/accounts', label: 'accounts', icon: Landmark },
   { href: '/debts', label: 'debts', icon: CreditCard },
   { href: '/monthly-payments', label: 'monthlyPayments', icon: CalendarRange },
+  { href: '/receivables', label: 'receivables', icon: HandCoins },
 ];
 
 export function AppShell({ children, email }: { children: React.ReactNode; email: string }) {

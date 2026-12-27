@@ -853,6 +853,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Receivables
+         * @description Registros y `total_pending`; el front lo resta de la deuda total.
+         */
+        get: operations["list_receivables_api_v1_receivables_get"];
+        put?: never;
+        /** Create Receivable */
+        post: operations["create_receivable_api_v1_receivables_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/receivables/{receivable_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register Payment */
+        post: operations["register_payment_api_v1_receivables__receivable_id__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/receivables/{receivable_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Receivable */
+        delete: operations["delete_receivable_api_v1_receivables__receivable_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -891,8 +946,8 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AccountCreate */
-        AccountCreate: {
+        /** AccountCreateRequest */
+        AccountCreateRequest: {
             /** Name */
             name: string;
             /**
@@ -940,10 +995,10 @@ export interface components {
             is_archived: boolean;
         };
         /**
-         * AccountUpdate
+         * AccountUpdateRequest
          * @description Editable account fields; balance changes use the reconciliation endpoint.
          */
-        AccountUpdate: {
+        AccountUpdateRequest: {
             /** Name */
             name?: string | null;
             /** Product Type */
@@ -955,8 +1010,32 @@ export interface components {
             /** Is Archived */
             is_archived?: boolean | null;
         };
-        /** BalanceAdjustment */
-        BalanceAdjustment: {
+        /** AmortizationResponse */
+        AmortizationResponse: {
+            /** Items */
+            items: components["schemas"]["AmortizationRowResponse"][];
+            /** Missing */
+            missing: string[];
+            /** Assumptions */
+            assumptions: string[];
+        };
+        /** AmortizationRowResponse */
+        AmortizationRowResponse: {
+            /** Number */
+            number: number;
+            /** Due Date */
+            due_date: string | null;
+            /** Payment */
+            payment: string;
+            /** Principal */
+            principal: string;
+            /** Interest */
+            interest: string;
+            /** Remaining Balance */
+            remaining_balance: string;
+        };
+        /** BalanceAdjustmentRequest */
+        BalanceAdjustmentRequest: {
             /** Balance */
             balance: number | string;
             /** Note */
@@ -1003,10 +1082,10 @@ export interface components {
             debts: components["schemas"]["CalendarDebtResponse"][];
         };
         /**
-         * CardCreate
+         * CardCreateRequest
          * @description Alta de tarjeta de crédito: el tipo es fijo.
          */
-        CardCreate: {
+        CardCreateRequest: {
             /** Name */
             name: string;
             /**
@@ -1100,10 +1179,47 @@ export interface components {
             /** Utilization */
             utilization: string | null;
         };
-        /** CreditBalanceApply */
-        CreditBalanceApply: {
+        /** CreditBalanceApplyRequest */
+        CreditBalanceApplyRequest: {
             /** Amount */
             amount: number | string;
+        };
+        /** CycleListResponse */
+        CycleListResponse: {
+            /** Items */
+            items: components["schemas"]["CycleResponse"][];
+        };
+        /** CycleResponse */
+        CycleResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Statement Date
+             * Format: date
+             */
+            statement_date: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Statement Balance */
+            statement_balance: string | null;
+            /** Minimum Payment */
+            minimum_payment: string | null;
+            /** No Interest Payment */
+            no_interest_payment: string | null;
+            /** Total Paid */
+            total_paid: string;
+            /** Remaining No Interest */
+            remaining_no_interest: string | null;
+            /** Overpaid Amount */
+            overpaid_amount: string;
+            /** Status */
+            status: string;
         };
         /** DashboardResponse */
         DashboardResponse: {
@@ -1116,12 +1232,10 @@ export interface components {
             /** Estimated Daily Yield */
             estimated_daily_yield: string;
         };
-        /** DebtPage */
-        DebtPage: {
+        /** DebtPageResponse */
+        DebtPageResponse: {
             /** Items */
-            items: {
-                [key: string]: unknown;
-            }[];
+            items: components["schemas"]["DebtResponse"][];
             /** Next Cursor */
             next_cursor: string | null;
             /** Total */
@@ -1140,10 +1254,7 @@ export interface components {
             kind: string;
             /** Revolving */
             revolving: boolean;
-            /** Issuer */
-            issuer: {
-                [key: string]: string;
-            } | null;
+            issuer: components["schemas"]["IssuerResponse"] | null;
             /** Last Four Digits */
             last_four_digits: string | null;
             /** Currency */
@@ -1174,10 +1285,7 @@ export interface components {
             days_until_statement: number | null;
             /** Days Until Due */
             days_until_due: number | null;
-            /** Current Cycle */
-            current_cycle: {
-                [key: string]: unknown;
-            } | null;
+            current_cycle: components["schemas"]["CycleResponse"] | null;
             /** Status */
             status: string;
             /** Notes */
@@ -1205,8 +1313,8 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** DebtUpdate */
-        DebtUpdate: {
+        /** DebtUpdateRequest */
+        DebtUpdateRequest: {
             /** Name */
             name?: string | null;
             /** Issuer Name */
@@ -1292,6 +1400,11 @@ export interface components {
             /** First Month */
             first_month?: string | null;
         };
+        /** GenerateNotificationsResponse */
+        GenerateNotificationsResponse: {
+            /** Created */
+            created: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1343,11 +1456,18 @@ export interface components {
              */
             month: string;
         };
+        /** IssuerResponse */
+        IssuerResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
-         * LoanCreate
+         * LoanCreateRequest
          * @description Alta de préstamo o deuda no revolvente.
          */
-        LoanCreate: {
+        LoanCreateRequest: {
             /** Name */
             name: string;
             /**
@@ -1501,8 +1621,51 @@ export interface components {
             /** Minimum Remaining */
             minimum_remaining: string | null;
         };
-        /** NotificationSnooze */
-        NotificationSnooze: {
+        /** NotificationListResponse */
+        NotificationListResponse: {
+            /** Items */
+            items: components["schemas"]["NotificationResponse"][];
+        };
+        /** NotificationResponse */
+        NotificationResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Type */
+            type: string;
+            /**
+             * Debt Id
+             * Format: uuid
+             */
+            debt_id: string;
+            /**
+             * Cycle Id
+             * Format: uuid
+             */
+            cycle_id: string;
+            /** Title */
+            title: string;
+            /** Message */
+            message: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Status */
+            status: string;
+            /** Snoozed Until */
+            snoozed_until: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** NotificationSnoozeRequest */
+        NotificationSnoozeRequest: {
             /**
              * Snoozed Until
              * Format: date
@@ -1514,8 +1677,19 @@ export interface components {
             /** New Password */
             new_password: string;
         };
-        /** PaymentCreate */
-        PaymentCreate: {
+        /** PaymentCalendarResponse */
+        PaymentCalendarResponse: {
+            /** Statement Date */
+            statement_date: string | null;
+            /** Due Date */
+            due_date: string | null;
+            /** Days Until Statement */
+            days_until_statement: number | null;
+            /** Days Until Due */
+            days_until_due: number | null;
+        };
+        /** PaymentCreateRequest */
+        PaymentCreateRequest: {
             /** Amount */
             amount: number | string;
             /**
@@ -1535,6 +1709,11 @@ export interface components {
             kind: "regular" | "extra" | "installment";
             /** Note */
             note?: string | null;
+        };
+        /** PaymentListResponse */
+        PaymentListResponse: {
+            /** Items */
+            items: components["schemas"]["PaymentResponse"][];
         };
         /** PaymentResponse */
         PaymentResponse: {
@@ -1578,8 +1757,8 @@ export interface components {
              */
             created_at: string;
         };
-        /** PaymentUpdate */
-        PaymentUpdate: {
+        /** PaymentUpdateRequest */
+        PaymentUpdateRequest: {
             /** Amount */
             amount?: number | string | null;
             /** Paid On */
@@ -1592,6 +1771,11 @@ export interface components {
             kind?: ("regular" | "extra" | "installment") | null;
             /** Note */
             note?: string | null;
+        };
+        /** PaymentVoidRequest */
+        PaymentVoidRequest: {
+            /** Reason */
+            reason: string;
         };
         /** PeriodSummaryResponse */
         PeriodSummaryResponse: {
@@ -1676,6 +1860,47 @@ export interface components {
             /** First Month */
             first_month?: string | null;
         };
+        /** ReceivableCreateRequest */
+        ReceivableCreateRequest: {
+            /** Debtor */
+            debtor: string;
+            /** Reason */
+            reason?: string | null;
+            /** Amount */
+            amount: number | string;
+        };
+        /** ReceivableListResponse */
+        ReceivableListResponse: {
+            /** Items */
+            items: components["schemas"]["ReceivableResponse"][];
+            /** Total Pending */
+            total_pending: string;
+        };
+        /** ReceivablePaymentRequest */
+        ReceivablePaymentRequest: {
+            /** Amount */
+            amount: number | string;
+        };
+        /** ReceivableResponse */
+        ReceivableResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Debtor */
+            debtor: string;
+            /** Reason */
+            reason: string | null;
+            /** Amount */
+            amount: string;
+            /** Paid Amount */
+            paid_amount: string;
+            /** Remaining */
+            remaining: string;
+            /** Settled */
+            settled: boolean;
+        };
         /** RegisterRequest */
         RegisterRequest: {
             /**
@@ -1686,8 +1911,24 @@ export interface components {
             /** Password */
             password: string;
         };
-        /** ReminderSettingsInput */
-        ReminderSettingsInput: {
+        /** ReminderSettingsResponse */
+        ReminderSettingsResponse: {
+            /**
+             * Debt Id
+             * Format: uuid
+             */
+            debt_id: string;
+            /** Statement Offsets */
+            statement_offsets: number[];
+            /** Due Offsets */
+            due_offsets: number[];
+            /** High Utilization Threshold */
+            high_utilization_threshold: string | null;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** ReminderSettingsUpdateRequest */
+        ReminderSettingsUpdateRequest: {
             /** Statement Offsets */
             statement_offsets?: number[];
             /** Due Offsets */
@@ -1700,8 +1941,8 @@ export interface components {
              */
             enabled: boolean;
         };
-        /** StatementCapture */
-        StatementCapture: {
+        /** StatementCaptureRequest */
+        StatementCaptureRequest: {
             /** Statement Balance */
             statement_balance: number | string;
             /** Minimum Payment */
@@ -1730,8 +1971,8 @@ export interface components {
              */
             token_type: string;
         };
-        /** TransactionCreate */
-        TransactionCreate: {
+        /** TransactionCreateRequest */
+        TransactionCreateRequest: {
             /**
              * Account Id
              * Format: uuid
@@ -1837,11 +2078,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /** VoidPaymentRequest */
-        VoidPaymentRequest: {
-            /** Reason */
-            reason: string;
         };
         /** YieldResponse */
         YieldResponse: {
@@ -2039,7 +2275,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AccountCreate"];
+                "application/json": components["schemas"]["AccountCreateRequest"];
             };
         };
         responses: {
@@ -2074,7 +2310,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AccountUpdate"];
+                "application/json": components["schemas"]["AccountUpdateRequest"];
             };
         };
         responses: {
@@ -2142,7 +2378,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BalanceAdjustment"];
+                "application/json": components["schemas"]["BalanceAdjustmentRequest"];
             };
         };
         responses: {
@@ -2209,7 +2445,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TransactionCreate"];
+                "application/json": components["schemas"]["TransactionCreateRequest"];
             };
         };
         responses: {
@@ -2272,7 +2508,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DebtPage"];
+                    "application/json": components["schemas"]["DebtPageResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2297,7 +2533,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CardCreate"];
+                "application/json": components["schemas"]["CardCreateRequest"];
             };
         };
         responses: {
@@ -2363,7 +2599,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DebtUpdate"];
+                "application/json": components["schemas"]["DebtUpdateRequest"];
             };
         };
         responses: {
@@ -2433,9 +2669,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CycleListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2466,9 +2700,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    } | null;
+                    "application/json": components["schemas"]["CycleResponse"] | null;
                 };
             };
             /** @description Validation Error */
@@ -2501,9 +2733,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PaymentListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2532,7 +2762,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PaymentCreate"];
+                "application/json": components["schemas"]["PaymentCreateRequest"];
             };
         };
         responses: {
@@ -2568,7 +2798,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PaymentUpdate"];
+                "application/json": components["schemas"]["PaymentUpdateRequest"];
             };
         };
         responses: {
@@ -2604,7 +2834,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VoidPaymentRequest"];
+                "application/json": components["schemas"]["PaymentVoidRequest"];
             };
         };
         responses: {
@@ -2641,7 +2871,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreditBalanceApply"];
+                "application/json": components["schemas"]["CreditBalanceApplyRequest"];
             };
         };
         responses: {
@@ -2651,9 +2881,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CycleResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2684,9 +2912,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PaymentCalendarResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2717,9 +2943,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReminderSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2744,7 +2968,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReminderSettingsInput"];
+                "application/json": components["schemas"]["ReminderSettingsUpdateRequest"];
             };
         };
         responses: {
@@ -2754,9 +2978,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReminderSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2782,7 +3004,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StatementCapture"];
+                "application/json": components["schemas"]["StatementCaptureRequest"];
             };
         };
         responses: {
@@ -2792,9 +3014,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CycleResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2828,7 +3048,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DebtPage"];
+                    "application/json": components["schemas"]["DebtPageResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2853,7 +3073,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LoanCreate"];
+                "application/json": components["schemas"]["LoanCreateRequest"];
             };
         };
         responses: {
@@ -2939,7 +3159,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DebtUpdate"];
+                "application/json": components["schemas"]["DebtUpdateRequest"];
             };
         };
         responses: {
@@ -3009,9 +3229,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CycleListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3042,9 +3260,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    } | null;
+                    "application/json": components["schemas"]["CycleResponse"] | null;
                 };
             };
             /** @description Validation Error */
@@ -3077,9 +3293,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PaymentListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3108,7 +3322,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PaymentCreate"];
+                "application/json": components["schemas"]["PaymentCreateRequest"];
             };
         };
         responses: {
@@ -3144,7 +3358,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PaymentUpdate"];
+                "application/json": components["schemas"]["PaymentUpdateRequest"];
             };
         };
         responses: {
@@ -3180,7 +3394,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VoidPaymentRequest"];
+                "application/json": components["schemas"]["PaymentVoidRequest"];
             };
         };
         responses: {
@@ -3217,7 +3431,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreditBalanceApply"];
+                "application/json": components["schemas"]["CreditBalanceApplyRequest"];
             };
         };
         responses: {
@@ -3227,9 +3441,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CycleResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3260,9 +3472,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PaymentCalendarResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3293,9 +3503,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReminderSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3320,7 +3528,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReminderSettingsInput"];
+                "application/json": components["schemas"]["ReminderSettingsUpdateRequest"];
             };
         };
         responses: {
@@ -3330,9 +3538,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReminderSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3363,9 +3569,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AmortizationResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3394,9 +3598,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["NotificationListResponse"];
                 };
             };
         };
@@ -3441,7 +3643,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NotificationSnooze"];
+                "application/json": components["schemas"]["NotificationSnoozeRequest"];
             };
         };
         responses: {
@@ -3480,9 +3682,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: number;
-                    };
+                    "application/json": components["schemas"]["GenerateNotificationsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3843,6 +4043,123 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CalendarMonthResponse"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_receivables_api_v1_receivables_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableListResponse"];
+                };
+            };
+        };
+    };
+    create_receivable_api_v1_receivables_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceivableCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_payment_api_v1_receivables__receivable_id__payments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceivablePaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_receivable_api_v1_receivables__receivable_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receivable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

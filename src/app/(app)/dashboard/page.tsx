@@ -8,6 +8,7 @@ import { debtsServerModule } from '@/modules/debts/server-module';
 import { formatCalendarDate } from '@/shared/domain/calendar-date';
 import { formatMoney } from '@/shared/domain/money';
 import { LoadErrorPanel } from '@/shared/presentation/load-error-panel';
+import { BarList } from '@/shared/presentation/bar-list';
 
 export default async function DashboardPage() {
   let summary: DashboardSummary;
@@ -28,7 +29,8 @@ export default async function DashboardPage() {
   }
 
   const debtSummary = await debts;
-  const latestAccounts = accounts.filter((account) => !account.is_archived).slice(0, 4);
+  const activeAccounts = accounts.filter((account) => !account.is_archived);
+  const latestAccounts = activeAccounts.slice(0, 4);
   return <>
     <div className="page-heading"><div><h1>Tu dinero, en perspectiva</h1><p>Una vista clara de tus cuentas y movimientos recientes.</p></div><Link className="button" href="/ledger"><Plus size={17} /> Registrar movimiento</Link></div>
     <section className="stat-grid" aria-label="Resumen financiero">
@@ -38,6 +40,9 @@ export default async function DashboardPage() {
       <article className="stat"><span className="stat-label">Actividad reciente</span><div className="stat-value">{transactions.length}</div><div className="stat-note">Movimientos registrados</div></article>
     </section>
     {debtSummary && debtSummary.counts.cards + debtSummary.counts.loans > 0 && <DebtsPanel summary={debtSummary} />}
+    {activeAccounts.length > 1 && <section className="panel dashboard-chart" aria-labelledby="dashboard-balance-title"><div className="panel-head"><h2 id="dashboard-balance-title">Saldo por cuenta</h2></div>
+      <BarList label="Saldo por cuenta" color="var(--green)" items={[...activeAccounts].sort((a, b) => Number(b.balance) - Number(a.balance)).map((account) => ({ key: account.id, label: account.name, value: account.balance }))} />
+    </section>}
     <section className="dashboard-grid">
       <article className="panel"><div className="panel-head"><h2>Tus cuentas</h2><Link className="muted" href="/accounts">Ver todas</Link></div>
         {latestAccounts.length ? latestAccounts.map((account) => <div className="account-row" key={account.id}><div className="account-name"><span className="account-icon"><Landmark size={17} /></span><span><strong>{account.name}</strong><small>{account.product_type} · MXN</small></span></div><span className="amount">{formatMoney(account.balance, account.currency)}</span></div>) : <div className="empty">Aún no tienes cuentas. <Link href="/accounts">Agrega tu primera cuenta</Link> para empezar.</div>}
@@ -62,5 +67,9 @@ function DebtsPanel({ summary }: { summary: DebtsSummary }) {
       {cards > 0 && <div><span className="stat-label">Para no generar intereses</span><div className="stat-value">{formatMoney(summary.this_period.no_interest_remaining_total, summary.currency)}</div><div className="stat-note">Próximos 30 días</div></div>}
       <div><span className="stat-label">Próximo pago</span>{next ? <><div className="stat-value">{formatCalendarDate(next.due_date)}</div><div className="stat-note">{next.name} · {formatMoney(next.amount_due, summary.currency)} · <Link href={`/debts/${next.debt_id}`}>Pagar</Link></div></> : <><div className="stat-value">—</div><div className="stat-note">Sin pagos en 30 días</div></>}</div>
     </div>
+    {cards > 0 && loans > 0 && <BarList label="Deuda por tipo" color="var(--debt)" currency={summary.currency} items={[
+      { key: 'cards', label: 'Tarjetas', value: summary.cards.total_balance },
+      { key: 'loans', label: 'Préstamos', value: summary.loans.total_balance },
+    ]} />}
   </section>;
 }

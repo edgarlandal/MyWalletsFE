@@ -280,6 +280,10 @@ section.detail-section:not(.panel) > h2 { margin:6px 0 12px; font-size:16px; let
 .mp-debt { border-top:1px solid var(--line);padding-top:12px;margin-top:12px; }
 .mp-debt-head { display:flex;justify-content:space-between;align-items:center;gap:10px; }
 .mp-debt-head small { display:block; }
+.mp-debt-head > div { flex:1;min-width:0; }
+.mp-debt-toggle { flex:none; }
+.mp-debt-toggle svg { transition:transform .15s; }
+.mp-debt.collapsed .mp-debt-toggle svg { transform:rotate(-90deg); }
 .mp-entries { list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px; }
 .mp-entry { display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 10px;align-items:center;font-size:13px; }
 .mp-entry > :last-child { grid-column:2/-1; }
@@ -290,3 +294,21 @@ section.detail-section:not(.panel) > h2 { margin:6px 0 12px; font-size:16px; let
 .mp-row-actions { display:flex;gap:6px;justify-content:flex-end; }
 .mp-plan-list { margin:0;padding-left:18px;display:grid;gap:6px; }
 @media(max-width:760px){.mp-months{grid-template-columns:1fr}.mp-row{grid-template-columns:1fr}.mp-range{flex-wrap:wrap}}
+
+/* Receivables ("Me deben") */
+.receivables-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.receivables-filter { margin-bottom:12px; }
+.receivable-settled td { color:var(--muted);opacity:.65; }
+.receivable-actions { display:flex;justify-content:flex-end;align-items:center;gap:8px; }
+
+/* Charts */
+.dashboard-chart { margin-bottom:18px; }
+.dashboard-debts .bar-list { margin-top:18px; }
+.bar-list { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:minmax(90px,max-content) minmax(0,1fr) max-content; gap:10px 14px; align-items:center; font-size:14px; }
+.bar-list li { display:contents; }
+.bar-list-label { color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; }
+.bar-list-track { height:10px; }
+.bar-list-bar { display:block; height:100%; min-width:2px; background:var(--bar-color); border-radius:0 4px 4px 0; }
+.amortization-charts { display:grid; gap:18px; margin:12px 0 18px; }
+.amortization-charts figure { margin:0; }
+.amortization-charts figcaption { color:var(--muted); font-size:13px; margin-bottom:8px; }

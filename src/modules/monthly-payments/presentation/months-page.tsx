@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import Decimal from 'decimal.js';
 import { parseAsString, useQueryStates } from 'nuqs';
-import { ChevronLeft, ChevronRight, Plus, RefreshCw } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Plus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatMoney } from '@/shared/domain/money';
 import { AppError } from '@/shared/domain/errors';
@@ -41,17 +41,19 @@ function EntryRow({ entry, term, onPay }: { entry: CalendarEntry; term: number |
   </li>;
 }
 
-function DebtGroup({ month, debt, terms, onPay }: { month: string; debt: CalendarDebt; terms: Map<string, number>; onPay: (target: PaymentTarget) => void }) {
+function DebtGroup({ month, debt, terms, onPay, collapsed, onToggle }: { month: string; debt: CalendarDebt; terms: Map<string, number>; onPay: (target: PaymentTarget) => void; collapsed: boolean; onToggle: () => void }) {
   const t = useTranslations('monthlyPayments');
   const pendingRows = debt.entries.filter((entry) => entry.installment.status === 'pending');
   // What "Pagar mes" will settle: the pending rows' amounts, added with Decimal (never float).
   const pending = pendingRows.reduce((sum, entry) => sum.plus(entry.installment.amount), new Decimal(0)).toFixed(2);
-  return <section className="mp-debt" aria-label={debt.debt_name}>
+  const listId = `mp-entries-${month}-${debt.debt_id}`;
+  return <section className={`mp-debt${collapsed ? ' collapsed' : ''}`} aria-label={debt.debt_name}>
     <div className="mp-debt-head">
+      <button type="button" className="icon-button mp-debt-toggle" aria-expanded={!collapsed} aria-controls={listId} aria-label={collapsed ? t('expandDebt', { name: debt.debt_name }) : t('collapseDebt', { name: debt.debt_name })} onClick={onToggle}><ChevronDown size={16} /></button>
       <div><strong>{debt.debt_name}</strong><small className="muted">{t('debtTotals', { total: formatMoney(debt.total), paid: formatMoney(debt.paid) })}</small></div>
       {pendingRows.length > 0 && <button type="button" className="button secondary" onClick={() => onPay({ type: 'month', debtId: debt.debt_id, debtName: debt.debt_name, month, pending })}>{t('payMonth')}</button>}
     </div>
-    <ul className="mp-entries">{debt.entries.map((entry) => <EntryRow key={entry.installment.id} entry={entry} term={terms.get(entry.plan_id)} onPay={onPay} />)}</ul>
+    {!collapsed && <ul id={listId} className="mp-entries">{debt.entries.map((entry) => <EntryRow key={entry.installment.id} entry={entry} term={terms.get(entry.plan_id)} onPay={onPay} />)}</ul>}
   </section>;
 }
 
@@ -65,6 +67,10 @@ export function MonthsPage() {
   const plans = usePlans({});
   const terms = new Map((plans.data ?? []).map((plan) => [plan.id, plan.term_months]));
   const [paying, setPaying] = useState<PaymentTarget | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const groupKeys = (calendar.data ?? []).flatMap((month) => month.debts.map((debt) => `${month.month}:${debt.debt_id}`));
+  const allCollapsed = groupKeys.length > 0 && groupKeys.every((key) => collapsed.has(key));
+  const toggle = (key: string) => setCollapsed((prev) => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next; });
 
   return <>
     <div className="page-heading"><div><h1>{t('title')}</h1><p>{t('subtitle')}</p></div><div className="page-actions"><Link className="button" href="/monthly-payments/new"><Plus size={17} />{t('newPlan')}</Link></div></div>
@@ -80,6 +86,7 @@ export function MonthsPage() {
         <option value="">{t('allDebts')}</option>
         {debts.data?.map((debt) => <option key={debt.id} value={debt.id}>{debt.name}{debt.last_four_digits ? ` · ${debt.last_four_digits}` : ''}</option>)}
       </select>
+      {groupKeys.length > 0 && <button type="button" className="button secondary" onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(groupKeys))}>{allCollapsed ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />}{allCollapsed ? t('expandAll') : t('collapseAll')}</button>}
     </section>
     {calendar.isPending && <div className="panel debt-skeleton" aria-busy="true" />}
     {calendar.isError && <section className="panel error-state" role="alert"><p>{calendar.error instanceof AppError ? calendar.error.message : t('loadError')}</p><button type="button" className="button secondary" onClick={() => void calendar.refetch()}><RefreshCw size={15} />{t('retry')}</button></section>}
@@ -90,7 +97,7 @@ export function MonthsPage() {
         <div><dt>{t('paidTotal')}</dt><dd>{formatMoney(month.paid)}</dd></div>
         <div><dt>{t('pendingTotal')}</dt><dd>{formatMoney(month.pending)}</dd></div>
       </dl>
-      {month.debts.length === 0 ? <p className="muted">{t('emptyMonth')}</p> : month.debts.map((debt) => <DebtGroup key={debt.debt_id} month={month.month} debt={debt} terms={terms} onPay={setPaying} />)}
+      {month.debts.length === 0 ? <p className="muted">{t('emptyMonth')}</p> : month.debts.map((debt) => <DebtGroup key={debt.debt_id} month={month.month} debt={debt} terms={terms} onPay={setPaying} collapsed={collapsed.has(`${month.month}:${debt.debt_id}`)} onToggle={() => toggle(`${month.month}:${debt.debt_id}`)} />)}
     </article>)}</div>}
     {paying && <PaymentDialog target={paying} onClose={() => setPaying(null)} />}
   </>;
