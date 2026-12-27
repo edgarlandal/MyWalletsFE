@@ -24,3 +24,29 @@ it('forwards Idempotency-Key and the session token to the API', async () => {
   expect(headers.get('Idempotency-Key')).toBe('key-12345678');
   expect(headers.get('Authorization')).toBe('Bearer token-abc');
 });
+
+function post(path: string[]) {
+  const request = new NextRequest('http://localhost:3000/api/v1/x', {
+    method: 'POST', body: '{}', headers: { origin: 'http://localhost:3000', host: 'localhost:3000' },
+  });
+  return POST(request, { params: Promise.resolve({ path }) });
+}
+
+it.each([[['..', '..', 'docs']], [['auth', '.', 'login']], [['../../docs']], [['a\\b']], [['']]])('rejects the path %j without calling the API', async (path) => {
+  const upstream = vi.fn();
+  vi.stubGlobal('fetch', upstream);
+  expect((await post(path)).status).toBe(400);
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+it('encodes each path segment', async () => {
+  const upstream = vi.fn().mockResolvedValue(Response.json({}));
+  vi.stubGlobal('fetch', upstream);
+  await post(['cards', 'id con espacio?x=1']);
+  expect(upstream.mock.calls[0]?.[0]).toMatch(/\/api\/v1\/cards\/id%20con%20espacio%3Fx%3D1$/);
+});
+
+it('answers 504 when the API takes too long', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('', 'TimeoutError')));
+  expect((await post(['debts'])).status).toBe(504);
+});

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { identityModule } from "@/modules/identity/module";
 import { AppError } from "@/shared/domain/errors";
+import { safeDestination } from "./safe-destination";
 
 export const passwordSchema = z
   .string()
@@ -53,12 +54,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       const credentials = { email: values.email, password: values.password };
       if (isRegister) await identityModule.registerAndLogin(credentials);
       else await identityModule.login(credentials);
-      const destination = searchParams.get("next");
-      router.replace(
-        destination?.startsWith("/") && !destination.startsWith("//")
-          ? destination
-          : "/dashboard",
-      );
+      router.replace(safeDestination(searchParams.get("next"), window.location.origin));
       router.refresh();
     } catch (error) {
       if (error instanceof AppError) {

@@ -1,6 +1,7 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
 import { env } from '@/shared/infrastructure/config/env';
 import { isSameOriginRequest } from '@/shared/infrastructure/http/same-origin';
+import { UPSTREAM_TIMEOUT_MS } from '@/shared/infrastructure/http/server-api';
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
@@ -10,6 +11,11 @@ async function proxy(request: NextRequest, context: RouteContext) {
   const unsafe = !['GET', 'HEAD', 'OPTIONS'].includes(method);
   if (unsafe && !isSameOriginRequest(request)) {
     return NextResponse.json({ detail: 'Origen no permitido.' }, { status: 403 });
+  }
+
+  // Segments arrive decoded: "..%2f..%2fdocs" would otherwise leave /api/v1.
+  if (path.some((segment) => segment === '' || segment === '.' || segment === '..' || /[/\\]/.test(segment))) {
+    return NextResponse.json({ detail: 'Ruta no válida.' }, { status: 400 });
   }
 
   const sessionName = env.SESSION_COOKIE_NAME;
@@ -27,13 +33,17 @@ async function proxy(request: NextRequest, context: RouteContext) {
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${env.API_BASE_URL}/api/v1/${path.join('/')}${request.nextUrl.search}`, {
+    upstream = await fetch(`${env.API_BASE_URL}/api/v1/${path.map(encodeURIComponent).join('/')}${request.nextUrl.search}`, {
       method,
       headers,
       body: unsafe ? await request.arrayBuffer() : null,
       cache: 'no-store',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return NextResponse.json({ detail: 'El servicio tardó demasiado. Revisa si el cambio se guardó antes de repetirlo.' }, { status: 504 });
+    }
     return NextResponse.json({ detail: 'No se pudo conectar con el servicio financiero.' }, { status: 502 });
   }
 
