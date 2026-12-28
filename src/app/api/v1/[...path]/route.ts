@@ -29,6 +29,9 @@ async function proxy(request: NextRequest, context: RouteContext) {
   // The API requires it on creates (cards, debts, payments); without it every POST is a 422.
   const idempotencyKey = request.headers.get('idempotency-key');
   if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
+  // Each trusted proxy appends the address it saw; anything further left is written by the client and can be forged.
+  const clientIp = env.TRUSTED_PROXY_COUNT > 0 && request.headers.get('x-forwarded-for')?.split(',').at(-env.TRUSTED_PROXY_COUNT)?.trim();
+  if (clientIp) headers.set('X-Forwarded-For', clientIp);
   if (token && !isLogin && !isRegister) headers.set('Authorization', `Bearer ${token}`);
 
   let upstream: Response;

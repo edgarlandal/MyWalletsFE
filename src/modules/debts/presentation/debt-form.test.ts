@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDebtSchema, nextAttempt, toUpdateInput, toWriteInput, type DebtFormValues } from './debt-form';
+import { buildDebtSchema, toUpdateInput, toWriteInput, type DebtFormValues } from './debt-form';
 import type { Debt } from '../application/contracts';
 
 const empty: DebtFormValues = {
@@ -33,14 +33,6 @@ describe('toWriteInput', () => {
     const input = toWriteInput({ ...empty, kind: 'credit_card', creditLimit: '50000', statementDay: '5', dueDay: '25', ratePercent: '45.5' });
     expect(input).toMatchObject({ ordinary_rate: '0.455', ordinary_rate_unit: 'annual', ordinary_rate_type: 'nominal' });
     expect(input.ordinary_rate_valid_from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  });
-});
-
-describe('nextAttempt', () => {
-  it('reuses the key for a retry of the same data and renews it when the data changes', () => {
-    const first = nextAttempt(null, '{"name":"A"}');
-    expect(nextAttempt(first, '{"name":"A"}').key).toBe(first.key);
-    expect(nextAttempt(first, '{"name":"B"}').key).not.toBe(first.key);
   });
 });
 

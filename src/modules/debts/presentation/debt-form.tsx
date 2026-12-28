@@ -13,6 +13,7 @@ import { DEBT_KIND_CONFIGURATION, type DebtFormField } from '../domain/debt-kind
 import { useCreateDebt, useUpdateDebt } from './query-hooks';
 import { Rate } from '@/shared/domain/rate';
 import { AppError } from '@/shared/domain/errors';
+import { useSendOnce } from '@/shared/presentation/use-send-once';
 import { DateField, parseCalendarDate, toCalendarString } from '@/shared/presentation/date-field';
 import { ModalDialog } from '@/shared/presentation/modal-dialog';
 
@@ -86,11 +87,6 @@ const fieldConfigs: Partial<Record<DebtFormField, FieldConfig>> = {
   termMonths: { label: 'termMonths', kind: 'day', formKey: 'termMonths' },
 };
 
-export type Attempt = { body: string; key: string };
-export function nextAttempt(previous: Attempt | null, body: string): Attempt {
-  return previous?.body === body ? previous : { body, key: crypto.randomUUID() };
-}
-
 export function toWriteInput(values: DebtFormValues): DebtWriteInput {
   const config = DEBT_KIND_CONFIGURATION[values.kind];
   // Fields of another kind keep their values after switching kind; sending them gets a 422 (e.g. credit_limit on a loan).
@@ -155,8 +151,7 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
   const kind = useWatch({ control: form.control, name: 'kind' });
   const config = DEBT_KIND_CONFIGURATION[kind];
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  // One key per payload: retries of the same data reuse it (no duplicates); edited data gets a new one (reusing it is a 409).
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const sendOnce = useSendOnce();
 
   useEffect(() => {
     if (!form.formState.isDirty) return;
@@ -181,9 +176,7 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
       }
       else {
         const input = toWriteInput(values);
-        const next = nextAttempt(attempt, JSON.stringify(input));
-        setAttempt(next);
-        await createMutation.mutateAsync({ input, idempotencyKey: next.key });
+        await sendOnce('create', input, (idempotencyKey) => createMutation.mutateAsync({ input, idempotencyKey }));
         toast.success(t('createdNamed', { name: input.name }));
       }
       onClose();

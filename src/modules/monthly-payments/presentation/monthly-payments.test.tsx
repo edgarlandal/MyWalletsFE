@@ -111,6 +111,29 @@ describe('Pagos mensuales', () => {
     expect(body).not.toHaveProperty('first_month');
   });
 
+  it.each([
+    ['purchase', 'Total de la compra (MXN)'],
+    ['deferral', messages.monthlyPayments.principal],
+    ['manual', messages.monthlyPayments.rowAmount.replace('{number}', '1')],
+  ] as const)('retries a failed %s plan with the same key', async (kind, amountLabel) => {
+    const keys: (string | null)[] = [];
+    server.use(http.post(`${API}/monthly-payments/plans/${kind}`, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')); return HttpResponse.error(); }));
+    const user = userEvent.setup();
+    renderWithProviders(<NewPlanPage initialDebtId={CARD} />);
+    await screen.findByText(/Deuda total actual/);
+    await user.click(screen.getByRole('tab', { name: messages.monthlyPayments.kinds[kind] }));
+    await user.type(screen.getByLabelText('Descripción'), 'Tele');
+    await user.type(screen.getByLabelText(amountLabel), '1200');
+    if (kind !== 'manual') await user.type(screen.getByLabelText('Plazo (meses)'), '3');
+    if (kind === 'deferral') await user.type(screen.getByLabelText(messages.monthlyPayments.chargeAmount), '0');
+    await user.click(screen.getByRole('button', { name: 'Crear plan' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Crear plan' }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[0]).toMatch(/^.{8,128}$/);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
   it('pays an installment from an account, then unmarks it, refetching the API data', async () => {
     const user = userEvent.setup();
     const { client } = renderWithProviders(<MonthsPage />);

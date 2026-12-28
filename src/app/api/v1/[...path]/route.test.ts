@@ -82,3 +82,22 @@ it('clears the session cookie when the API answers 401', async () => {
   expect(response.status).toBe(401);
   expect(response.headers.get('set-cookie')).toMatch(/^mywallets_session=;/);
 });
+
+it.each([
+  ['no proxy: the header is whatever the client wrote', '0', '6.6.6.6', null],
+  ['load balancer: only the entry it appended', '1', '6.6.6.6, 203.0.113.7', '203.0.113.7'],
+  ['CDN and load balancer: skips the CDN address', '2', '6.6.6.6, 203.0.113.7, 130.176.0.1', '203.0.113.7'],
+  ['fewer entries than proxies: trusts none', '2', '6.6.6.6', null],
+])('sends the client address to the API (%s)', async (_case, proxies, forwardedFor, expected) => {
+  vi.stubEnv('TRUSTED_PROXY_COUNT', proxies);
+  vi.resetModules();
+  const { POST: post } = await import('./route');
+  const upstream = vi.fn().mockResolvedValue(Response.json({}));
+  vi.stubGlobal('fetch', upstream);
+  const request = new NextRequest('http://localhost:3000/api/v1/auth/login', {
+    method: 'POST', body: '{}', headers: { origin: 'http://localhost:3000', host: 'localhost:3000', 'x-forwarded-for': forwardedFor },
+  });
+  await post(request, { params: Promise.resolve({ path: ['auth', 'login'] }) });
+  vi.unstubAllEnvs();
+  expect((upstream.mock.calls[0]?.[1]?.headers as Headers).get('X-Forwarded-For')).toBe(expected);
+});

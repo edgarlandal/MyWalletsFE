@@ -9,6 +9,7 @@ import Decimal from 'decimal.js';
 import type { Account } from '@/modules/finance/application/contracts';
 import { financeClientModule } from '@/modules/finance/client-module';
 import { DateField } from '@/shared/presentation/date-field';
+import { useSendOnce } from '@/shared/presentation/use-send-once';
 
 const transactionSchema = z.object({
   accountId: z.string().uuid('Selecciona una cuenta válida.'),
@@ -21,6 +22,7 @@ const transactionSchema = z.object({
 
 export function TransactionForm({ accounts }: { accounts: Account[] }) {
   const router = useRouter();
+  const sendOnce = useSendOnce();
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const form = useForm<z.infer<typeof transactionSchema>>({
@@ -31,10 +33,11 @@ export function TransactionForm({ accounts }: { accounts: Account[] }) {
   async function submit(values: z.infer<typeof transactionSchema>) {
     setError(''); setSuccess('');
     try {
-      await financeClientModule.createTransaction({
+      const input = {
         account_id: values.accountId, kind: values.kind, amount: values.amount,
         description: values.description, category: values.category || null, effective_date: values.effectiveDate,
-      });
+      };
+      await sendOnce('transaction', input, (key) => financeClientModule.createTransaction(input, key));
       form.reset({ ...values, amount: '', description: '', category: '' });
       setSuccess('Movimiento guardado.');
       router.refresh();

@@ -9,9 +9,9 @@ export interface MonthlyPaymentsGateway {
   calendar(from: string, to: string, debtId?: string): Promise<CalendarMonth[]>;
   plans(filters: PlanFilters): Promise<Plan[]>;
   plan(planId: string): Promise<Plan>;
-  createManual(input: ManualPlanInput): Promise<Plan>;
-  createPurchase(input: PurchasePlanInput): Promise<Plan>;
-  createDeferral(input: DeferralPlanInput): Promise<Plan>;
+  createManual(input: ManualPlanInput, idempotencyKey: string): Promise<Plan>;
+  createPurchase(input: PurchasePlanInput, idempotencyKey: string): Promise<Plan>;
+  createDeferral(input: DeferralPlanInput, idempotencyKey: string): Promise<Plan>;
   payInstallment(installmentId: string, input: InstallmentPaymentInput): Promise<Plan>;
   payMonth(debtId: string, month: string, input: MonthPaymentInput): Promise<Plan[]>;
   unpayInstallment(installmentId: string): Promise<void>;

@@ -10,7 +10,8 @@ import { MoneyText, useFormatMoney } from '@/shared/presentation/money-text';
 import { AppError } from '@/shared/domain/errors';
 import { ModalDialog } from '@/shared/presentation/modal-dialog';
 import { Field, isPositiveMoney, splitApiError } from '@/shared/presentation/form-helpers';
-import type { Receivable } from '../application/contracts';
+import { useSendOnce, type SendOnce } from '@/shared/presentation/use-send-once';
+import type { Receivable, ReceivableInput } from '../application/contracts';
 import { receivablesModule as rm } from '../module';
 
 /** Every write refetches GET /receivables: remaining and total_pending always come from the API. */
@@ -42,13 +43,13 @@ function Totals({ totalPending }: { totalPending: string }) {
   </section>;
 }
 
-function AddDialog({ onClose }: { onClose: () => void }) {
+function AddDialog({ sendOnce, onClose }: { sendOnce: SendOnce; onClose: () => void }) {
   const t = useTranslations('receivables');
   const [debtor, setDebtor] = useState('');
   const [reason, setReason] = useState('');
   const [amount, setAmount] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const command = useReceivablesCommand(rm.create.bind(rm));
+  const command = useReceivablesCommand((input: ReceivableInput) => sendOnce('create', input, (key) => rm.create(input, key)));
   const api = splitApiError(command.error, ['debtor', 'reason', 'amount'], t('saveError'));
   const shown = { ...api.fields, ...errors };
 
@@ -78,12 +79,14 @@ function AddDialog({ onClose }: { onClose: () => void }) {
   </ModalDialog>;
 }
 
-function PayDialog({ receivable, onClose }: { receivable: Receivable; onClose: () => void }) {
+function PayDialog({ receivable, sendOnce, onClose }: { receivable: Receivable; sendOnce: SendOnce; onClose: () => void }) {
   const t = useTranslations('receivables');
   const money = useFormatMoney();
   const [amount, setAmount] = useState(receivable.remaining);
   const [error, setError] = useState('');
-  const command = useReceivablesCommand((value: string) => rm.pay(receivable.id, { amount: value }));
+  // remaining is part of the attempt: once the list shows the lost payment did arrive, the same amount is a new payment.
+  const command = useReceivablesCommand((value: string) => sendOnce(`pay:${receivable.id}`, { amount: value, remaining: receivable.remaining },
+    (key) => rm.pay(receivable.id, { amount: value }, key)));
   const api = splitApiError(command.error, ['amount'], t('saveError'));
   const shown = error || api.fields.amount;
 
@@ -123,6 +126,7 @@ function DeleteDialog({ receivable, onClose }: { receivable: Receivable; onClose
 export function ReceivablesPage() {
   const t = useTranslations('receivables');
   const list = useQuery({ queryKey: rm.keys.all, queryFn: () => rm.list(), staleTime: 15_000 });
+  const sendOnce = useSendOnce();
   const [hideSettled, setHideSettled] = useState(true);
   const [adding, setAdding] = useState(false);
   const [paying, setPaying] = useState<Receivable | null>(null);
@@ -154,8 +158,8 @@ export function ReceivablesPage() {
         </table></div>}
       </>}
     </>}
-    {adding && <AddDialog onClose={() => setAdding(false)} />}
-    {paying && <PayDialog receivable={paying} onClose={() => setPaying(null)} />}
+    {adding && <AddDialog sendOnce={sendOnce} onClose={() => setAdding(false)} />}
+    {paying && <PayDialog receivable={paying} sendOnce={sendOnce} onClose={() => setPaying(null)} />}
     {deleting && <DeleteDialog receivable={deleting} onClose={() => setDeleting(null)} />}
   </>;
 }

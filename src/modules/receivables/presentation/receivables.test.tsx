@@ -148,6 +148,45 @@ describe('ReceivablesPage', () => {
     expect(requests).toHaveLength(0);
   });
 
+  it('reuses the key when a failed payment is retried from a reopened dialog, but not for another receivable', async () => {
+    items = [make('r1', 'Juan', '100.00'), make('r2', 'Ana', '100.00')];
+    const sent: { id: unknown; key: string | null }[] = [];
+    server.use(http.post(`${API}/receivables/:id/payments`, ({ request, params }) => {
+      sent.push({ id: params.id, key: request.headers.get('Idempotency-Key') });
+      return HttpResponse.error();
+    }));
+    const user = userEvent.setup();
+    renderPage();
+    for (const name of [/Juan/, /Juan/, /Ana/]) {
+      await user.click(within(await screen.findByRole('row', { name })).getByRole('button', { name: 'Registrar abono' }));
+      const dialog = screen.getByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Registrar abono' }));
+      await within(dialog).findByRole('alert');
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    }
+    expect(sent.map((entry) => entry.id)).toEqual(['r1', 'r1', 'r2']);
+    expect(sent[0]?.key).toMatch(/^.{8,128}$/);
+    expect(sent[1]?.key).toBe(sent[0]?.key);
+    expect(sent[2]?.key).not.toBe(sent[0]?.key);
+  });
+
+  it('retries a new receivable with the same key', async () => {
+    const keys: (string | null)[] = [];
+    server.use(http.post(`${API}/receivables`, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')); return HttpResponse.error(); }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click((await screen.findAllByRole('button', { name: 'Agregar' }))[0]!);
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Quién'), 'Juan');
+    await user.type(within(dialog).getByLabelText('Monto'), '10');
+    await user.click(within(dialog).getByRole('button', { name: 'Agregar' }));
+    await within(dialog).findByRole('alert');
+    await user.click(within(dialog).getByRole('button', { name: 'Agregar' }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[0]).toMatch(/^.{8,128}$/);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
   it('deletes after confirming', async () => {
     items = [make('r1', 'Juan', '1200.00')];
     const user = userEvent.setup();

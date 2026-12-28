@@ -9,7 +9,7 @@ import Decimal from 'decimal.js';
 import { ArrowLeft, Pencil, Plus, RefreshCw, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useArchiveDebt, useDebtCommand, useDebtResources } from './query-hooks';
-import { DebtForm, nextAttempt, type Attempt } from './debt-form';
+import { DebtForm } from './debt-form';
 import { CycleStatusBadge, DataOriginBadge, EstimateDisclaimer, LastUpdated } from './financial-components';
 import { formatCalendarDate } from '@/shared/domain/calendar-date';
 import { debtsModule } from '../module';
@@ -21,6 +21,7 @@ import { ModalDialog } from '@/shared/presentation/modal-dialog';
 import { DebtActivePlans } from '@/modules/monthly-payments';
 import { formatMoney } from '@/shared/domain/money';
 import { MoneyText } from '@/shared/presentation/money-text';
+import { useSendOnce, type SendOnce } from '@/shared/presentation/use-send-once';
 
 // recharts is heavy and only loans with an amortization table use it.
 const AmortizationChart = dynamic(() => import('./amortization-chart').then((module) => module.AmortizationChart), { ssr: false });
@@ -37,8 +38,6 @@ const missingFieldLabels: Record<string, string> = {
 const paymentKindLabels = { regular: 'regularPayment', extra: 'extraPayment', installment: 'installmentPayment', credit_apply: 'creditPayment' } as const satisfies Record<DebtPayment['kind'], string>;
 
 type DetailAction = 'statement' | 'payment' | 'credit' | 'reminders' | null;
-type MoneyWrite = 'payment' | 'credit';
-type SendOnce = <T>(type: MoneyWrite, input: unknown, send: (key: string) => Promise<T>) => Promise<T>;
 type ActionCommand =
   | { type: 'statement'; input: StatementInput }
   | { type: 'payment'; input: PaymentInput }
@@ -155,15 +154,7 @@ export function DebtDetailPage({ debtId, sourceAccounts = [] }: { debtId: string
   const [voiding, setVoiding] = useState<string | null>(null);
   const [overpayment, setOverpayment] = useState<string | null>(null);
   const [archiving, setArchiving] = useState(false);
-  // Last unconfirmed attempt per kind of write. Lives here, not in the dialog: closing and reopening it after a failure must keep the key.
-  const attempts = useRef<Partial<Record<MoneyWrite, Attempt>>>({});
-  const sendOnce: SendOnce = async (type, input, send) => {
-    const attempt = nextAttempt(attempts.current[type] ?? null, JSON.stringify(input));
-    attempts.current[type] = attempt;
-    const result = await send(attempt.key);
-    delete attempts.current[type];
-    return result;
-  };
+  const sendOnce = useSendOnce();
   const [voidReason, setVoidReason] = useState('');
   const voidPayment = useDebtCommand(debtId, (paymentId: string) => debtsModule.voidPayment(debtId, paymentId, voidReason.trim()));
   const archiveDebt = useArchiveDebt(debtId);

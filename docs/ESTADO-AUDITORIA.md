@@ -41,11 +41,11 @@ El detalle técnico de cada tarea está en el [plan](superpowers/plans/2026-12-2
 
 - [x] Exigir la contraseña actual para cambiarla y cerrar las demás sesiones. Hecho en `audit-fixes-fase-5`, sin commit; requiere la migración 0008.
 - [x] Limitar los intentos de login (`d574c8c`).
-- [ ] Limitar los intentos de registro. No está en el plan del backend.
-- [ ] Evitar duplicados en movimientos, cuentas, ajustes, planes y "me deben". No está en el plan del backend; después, enviar la clave desde el front.
+- [x] Limitar los registros: 20 por IP cada 15 minutos. Hecho en `audit-fixes-fase-5`, sin commit.
+- [x] Evitar duplicados en movimientos, cuentas, ajustes, planes y "me deben". Backend y front hechos, sin commit; requiere la migración 0009 (ya aplicada en la base local): sin ella, esas altas responden 500.
 - [x] Front: quitar los tipos que la API ya no acepta ("Ajuste" en movimientos y "Mensualidad" en abonos de deuda).
-- [ ] Al publicar tras un proxy, reenviar la IP real del usuario desde el BFF y definir `FORWARDED_ALLOW_IPS`: hoy todos comparten el límite de login.
-- [x] **13. Front:** campo "Contraseña actual", probado con una API simulada, sin commit. Debe publicarse a la vez que el cambio del backend: la versión anterior de la API rechaza el campo nuevo.
+- [x] Reenviar la IP real del usuario desde el BFF, para que no todos compartan los límites de login y registro. Se activa con `TRUSTED_PROXY_COUNT`.
+- [x] **13. Front:** campo "Contraseña actual", probado con una API simulada (`4a1aa13`). Debe publicarse a la vez que el cambio del backend: la versión anterior de la API rechaza el campo nuevo.
 
 ## Antes de publicar
 
@@ -53,6 +53,14 @@ No publicar hasta terminar la fase 5. Además, en producción:
 
 - [ ] Definir `SESSION_COOKIE_SECURE=true` y servir por HTTPS.
 - [ ] Usar una `JWT_SECRET_KEY` propia y secreta en el backend.
+- [ ] Aplicar las migraciones 0008 y 0009 y publicar front y backend juntos.
+
+En AWS, además:
+
+- [ ] Front: `TRUSTED_PROXY_COUNT=1` con un ALB, o `2` con CloudFront + ALB. El front solo debe aceptar tráfico del ALB, y el ALB conservar `X-Forwarded-For` en modo `append` (el predeterminado).
+- [ ] Con CloudFront, reenviar la cabecera `Host` (política `AllViewer`) y conectar con el ALB por HTTPS; si no, el BFF rechaza todas las escrituras con 403.
+- [ ] API: sin acceso público, solo desde el front, y `FORWARDED_ALLOW_IPS` con el rango de la red privada del front (por ejemplo, `10.0.0.0/16`).
+- [ ] API: un solo proceso. Los límites se cuentan en memoria; con varios, cada uno lleva su propia cuenta.
 
 ## Cómo retomar
 

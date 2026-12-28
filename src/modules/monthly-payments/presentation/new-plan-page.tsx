@@ -7,6 +7,7 @@ import Decimal from 'decimal.js';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useFormatMoney } from '@/shared/presentation/money-text';
 import { DateField } from '@/shared/presentation/date-field';
+import { useSendOnce } from '@/shared/presentation/use-send-once';
 import { YearMonth } from '../domain/value-objects/year-month';
 import type { ChargeType, InterestMethod, Plan, PlanKind } from '../application/contracts';
 import { monthlyPaymentsModule as mp } from '../module';
@@ -66,9 +67,10 @@ export function NewPlanPage({ initialDebtId = '' }: { initialDebtId?: string }) 
   const [rows, setRows] = useState<Row[]>([{ key: 0, month: YearMonth.current().next().toString(), amount: '' }]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<Plan | null>(null);
-  const command = useMonthlyPaymentsCommand(({ kind: type, body }: Command) => type === 'purchase'
-    ? mp.createPurchase(body as Parameters<typeof mp.createPurchase>[0])
-    : type === 'deferral' ? mp.createDeferral(body as Parameters<typeof mp.createDeferral>[0]) : mp.createManual(body as Parameters<typeof mp.createManual>[0]));
+  const sendOnce = useSendOnce();
+  const command = useMonthlyPaymentsCommand(({ kind: type, body }: Command) => sendOnce(type, body, (key) => type === 'purchase'
+    ? mp.createPurchase(body as Parameters<typeof mp.createPurchase>[0], key)
+    : type === 'deferral' ? mp.createDeferral(body as Parameters<typeof mp.createDeferral>[0], key) : mp.createManual(body as Parameters<typeof mp.createManual>[0], key)));
   const known = ['debt_id', 'description', 'total', 'term_months', 'purchase_date', 'annual_rate', 'method', 'first_month', 'principal', 'charge_type', 'charge_value', 'installments',
     ...rows.flatMap((_, index) => [`installments.${index}.month`, `installments.${index}.amount`])];
   const api = splitApiError(command.error, known, t('saveError'));

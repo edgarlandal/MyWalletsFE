@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { financeClientModule } from '@/modules/finance/client-module';
 import { Rate } from '@/shared/domain/rate';
+import { useSendOnce } from '@/shared/presentation/use-send-once';
 
 const accountSchema = z.object({
   name: z.string().trim().min(1, 'Escribe un nombre.').max(120),
@@ -18,6 +19,7 @@ const accountSchema = z.object({
 
 export function AccountForm() {
   const router = useRouter();
+  const sendOnce = useSendOnce();
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const form = useForm<z.infer<typeof accountSchema>>({ resolver: zodResolver(accountSchema), defaultValues: { name: '', productType: 'checking', balance: '0.00', rate: '0', rateType: 'nominal' } });
@@ -26,10 +28,11 @@ export function AccountForm() {
     setError(''); setSuccess('');
     try {
       const annualRate = Rate.fromPercentString(values.rate).toApiString();
-      await financeClientModule.createAccount({
+      const input = {
         name: values.name, product_type: values.productType, opening_balance: values.balance,
         annual_rate: annualRate, rate_type: values.rateType,
-      });
+      };
+      await sendOnce('account', input, (key) => financeClientModule.createAccount(input, key));
       form.reset();
       setSuccess('Cuenta guardada.');
       router.refresh();

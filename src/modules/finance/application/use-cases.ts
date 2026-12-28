@@ -4,7 +4,7 @@ import type { BalanceAdjustmentInput, FinanceWriter, CreateAccountInput, CreateT
 export const getAccounts = (reader: FinanceReader) => () => reader.getAccounts();
 export const getTransactions = (reader: FinanceReader, limit = 50) => () => reader.getTransactions(limit);
 export const getDashboardSummary = (reader: FinanceReader) => () => reader.getDashboardSummary();
-export const createAccount = (writer: FinanceWriter, input: CreateAccountInput) => writer.createAccount(input);
+export const createAccount = (writer: FinanceWriter, input: CreateAccountInput, idempotencyKey: string) => writer.createAccount(input, idempotencyKey);
 export const updateAccount = (writer: FinanceWriter, accountId: string, input: UpdateAccountInput) => writer.updateAccount(accountId, input);
-export const adjustBalance = (writer: FinanceWriter, accountId: string, input: BalanceAdjustmentInput) => writer.adjustBalance(accountId, input);
-export const createTransaction = (writer: FinanceWriter, input: CreateTransactionInput) => writer.createTransaction(input);
+export const adjustBalance = (writer: FinanceWriter, accountId: string, input: BalanceAdjustmentInput, idempotencyKey: string) => writer.adjustBalance(accountId, input, idempotencyKey);
+export const createTransaction = (writer: FinanceWriter, input: CreateTransactionInput, idempotencyKey: string) => writer.createTransaction(input, idempotencyKey);

@@ -12,6 +12,7 @@ import type { Account } from '@/modules/finance/application/contracts';
 import { financeClientModule } from '@/modules/finance/client-module';
 import { MoneyText } from '@/shared/presentation/money-text';
 import { Rate } from '@/shared/domain/rate';
+import { useSendOnce } from '@/shared/presentation/use-send-once';
 
 function createEditAccountSchema(messages: { nameRequired: string; productRequired: string; rateInvalid: string; balanceInvalid: string }) {
   return z.object({
@@ -32,6 +33,7 @@ type EditAccountValues = z.infer<ReturnType<typeof createEditAccountSchema>>;
 function AccountEditForm({ account, onCancel }: { account: Account; onCancel: () => void }) {
   const router = useRouter();
   const t = useTranslations('accounts.edit');
+  const sendOnce = useSendOnce();
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const schema = createEditAccountSchema({
@@ -63,7 +65,9 @@ function AccountEditForm({ account, onCancel }: { account: Account; onCancel: ()
         is_archived: values.status === 'archived',
       });
       if (!new Decimal(values.balance).equals(account.balance)) {
-        await financeClientModule.adjustBalance(account.id, { balance: values.balance, note: t('balanceAdjustmentNote') });
+        const input = { balance: values.balance, note: t('balanceAdjustmentNote') };
+        // The starting balance is part of the attempt: the same target from another balance is a new adjustment.
+        await sendOnce('adjustment', { ...input, from: account.balance }, (key) => financeClientModule.adjustBalance(account.id, input, key));
       }
       setSuccess(t('saved'));
       router.refresh();

@@ -8,6 +8,7 @@ import type { MonthlyPaymentsGateway } from '../application/ports';
 const base = 'monthly-payments';
 const id = encodeURIComponent;
 const send = (method: 'POST' | 'PATCH', body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+const create = (body: unknown, idempotencyKey: string): RequestInit => ({ ...send('POST', body), headers: { 'Idempotency-Key': idempotencyKey } });
 
 function query(values: Record<string, string | undefined>) {
   const params = new URLSearchParams(Object.entries(values).filter((entry): entry is [string, string] => Boolean(entry[1])));
@@ -33,9 +34,9 @@ export class HttpMonthlyPaymentsGateway implements MonthlyPaymentsGateway {
   calendar(from: string, to: string, debtId?: string) { return apiRequest<CalendarMonth[]>(`${base}/calendar${query({ from, to, debt_id: debtId })}`); }
   plans(filters: PlanFilters) { return apiRequest<Plan[]>(`${base}/plans${query(filters)}`); }
   plan(planId: string) { return apiRequest<Plan>(`${base}/plans/${id(planId)}`); }
-  createManual(input: ManualPlanInput) { return apiRequest<Plan>(`${base}/plans/manual`, send('POST', input)); }
-  createPurchase(input: PurchasePlanInput) { return apiRequest<Plan>(`${base}/plans/purchase`, send('POST', input)); }
-  createDeferral(input: DeferralPlanInput) { return apiRequest<Plan>(`${base}/plans/deferral`, send('POST', input)); }
+  createManual(input: ManualPlanInput, idempotencyKey: string) { return apiRequest<Plan>(`${base}/plans/manual`, create(input, idempotencyKey)); }
+  createPurchase(input: PurchasePlanInput, idempotencyKey: string) { return apiRequest<Plan>(`${base}/plans/purchase`, create(input, idempotencyKey)); }
+  createDeferral(input: DeferralPlanInput, idempotencyKey: string) { return apiRequest<Plan>(`${base}/plans/deferral`, create(input, idempotencyKey)); }
   payInstallment(installmentId: string, input: InstallmentPaymentInput) { return apiRequest<Plan>(`${base}/installments/${id(installmentId)}/payment`, send('POST', input)); }
   payMonth(debtId: string, month: string, input: MonthPaymentInput) { return apiRequest<Plan[]>(`${base}/debts/${id(debtId)}/months/${id(month)}/payment`, send('POST', input)); }
   unpayInstallment(installmentId: string) { return apiRequest<void>(`${base}/installments/${id(installmentId)}/payment`, { method: 'DELETE' }); }
