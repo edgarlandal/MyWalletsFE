@@ -1,6 +1,10 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { addDays } from 'date-fns';
+import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { toCalendarString } from '@/shared/presentation/date-field';
 import type { DebtFilters, NotificationFilters } from '../application/contracts';
 import { debtsModule } from '../module';
 import { debtQueryKeys } from '../infrastructure/query-keys';
@@ -56,14 +60,6 @@ export function useArchiveDebt(debtId: string) {
   return useMutation({ mutationFn: () => debtsModule.archive(debtId), onSuccess: invalidate });
 }
 
-export function usePayDebt(debtId: string) {
-  const invalidate = useDebtInvalidation(debtId);
-  return useMutation({
-    mutationFn: (input: Parameters<typeof debtsModule.pay>[1]) => debtsModule.pay(debtId, input, crypto.randomUUID()),
-    onSuccess: invalidate,
-  });
-}
-
 export function useDebtCommand<TInput, TOutput>(debtId: string, command: (input: TInput) => Promise<TOutput>) {
   const invalidate = useDebtInvalidation(debtId);
   return useMutation({ mutationFn: command, onSuccess: invalidate });
@@ -74,6 +70,12 @@ export function useNotifications(filters: NotificationFilters = {}) {
 }
 
 export function useNotificationCommand<TInput>(command: (input: TInput) => Promise<unknown>) {
+  const t = useTranslations('notifications');
   const invalidate = useDebtInvalidation();
-  return useMutation({ mutationFn: command, onSuccess: invalidate });
+  return useMutation({ mutationFn: command, onSuccess: invalidate, onError: () => toast.error(t('actionError')) });
+}
+
+/** The API takes a calendar date, not a timestamp. */
+export function useSnoozeOneDay() {
+  return useNotificationCommand((id: string) => debtsModule.snooze(id, toCalendarString(addDays(new Date(), 1))));
 }

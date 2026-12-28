@@ -130,6 +130,5 @@ export type ReminderSettings = { statement_reminder_enabled: boolean; payment_re
 export type PaymentCalendar = { statement_date: string | null; due_date: string | null; days_until_statement: number | null; days_until_due: number | null };
 /** Loans only (/debts/{id}/amortization). */
 export type Amortization = { items: Array<{ number: number; due_date: string; payment: string; principal: string; interest: string; remaining_balance: string }>; missing: string[]; assumptions: string[] };
-export type ApiErrorBody = { code: string; message: string; fields?: Array<{ field: string; message: string }>; request_id?: string };
 
 export type DebtsSummary = components['schemas']['DebtsSummaryResponse'];

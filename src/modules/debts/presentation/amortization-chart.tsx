@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatMoney } from '@/shared/domain/money';
+import { useFormatMoney } from '@/shared/presentation/money-text';
 import { useMaskedAmounts } from '@/shared/presentation/use-masked-amounts';
 import type { Amortization } from '../application/contracts';
 
@@ -15,8 +15,8 @@ const axis = { tickLine: false, axisLine: false, tick: { fill: 'var(--muted)', f
 export function AmortizationChart({ items, currency }: { items: Amortization['items']; currency: string }) {
   const t = useTranslations('debts');
   const [masked] = useMaskedAmounts();
-  const privacy = useTranslations('privacy');
-  const money = (value: unknown) => (masked ? privacy('masked') : formatMoney(Number(value).toFixed(2), currency));
+  const format = useFormatMoney();
+  const money = (value: unknown) => format(Number(value).toFixed(2), currency);
   const compact = (value: number) => (masked ? '' : new Intl.NumberFormat('es-MX', { notation: 'compact' }).format(value));
   const rows = items.map((row) => ({ number: row.number, principal: Number(row.principal), interest: Number(row.interest), remaining: Number(row.remaining_balance) }));
   const label = (n: unknown) => `${t('paymentNumber')} ${String(n)}`;

@@ -7,7 +7,7 @@ import Decimal from 'decimal.js';
 import { parseAsString, useQueryStates } from 'nuqs';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Plus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatMoney } from '@/shared/domain/money';
+import { MoneyText, useFormatMoney } from '@/shared/presentation/money-text';
 import { AppError } from '@/shared/domain/errors';
 import { YearMonth } from '../domain/value-objects/year-month';
 import type { CalendarDebt, CalendarEntry } from '../application/contracts';
@@ -36,13 +36,14 @@ function EntryRow({ entry, term, onPay }: { entry: CalendarEntry; term: number |
     <input type="checkbox" checked={paid} disabled={unpay.isPending} onChange={toggle} aria-label={paid ? t('unmarkLabel', { name: label }) : t('markLabel', { name: label })} />
     <Link href={`/monthly-payments/plans/${entry.plan_id}`} className="table-link">{entry.description}</Link>
     <span className="muted">{installment.number}/{term ?? '?'}</span>
-    <span className="amount">{formatMoney(installment.amount)}</span>
+    <span className="amount"><MoneyText amount={installment.amount} /></span>
     <InstallmentStatus installment={installment} />
   </li>;
 }
 
 function DebtGroup({ month, debt, terms, onPay, collapsed, onToggle }: { month: string; debt: CalendarDebt; terms: Map<string, number>; onPay: (target: PaymentTarget) => void; collapsed: boolean; onToggle: () => void }) {
   const t = useTranslations('monthlyPayments');
+  const money = useFormatMoney();
   const pendingRows = debt.entries.filter((entry) => entry.installment.status === 'pending');
   // What "Pagar mes" will settle: the pending rows' amounts, added with Decimal (never float).
   const pending = pendingRows.reduce((sum, entry) => sum.plus(entry.installment.amount), new Decimal(0)).toFixed(2);
@@ -50,7 +51,7 @@ function DebtGroup({ month, debt, terms, onPay, collapsed, onToggle }: { month: 
   return <section className={`mp-debt${collapsed ? ' collapsed' : ''}`} aria-label={debt.debt_name}>
     <div className="mp-debt-head">
       <button type="button" className="icon-button mp-debt-toggle" aria-expanded={!collapsed} aria-controls={listId} aria-label={collapsed ? t('expandDebt', { name: debt.debt_name }) : t('collapseDebt', { name: debt.debt_name })} onClick={onToggle}><ChevronDown size={16} /></button>
-      <div><strong>{debt.debt_name}</strong><small className="muted">{t('debtTotals', { total: formatMoney(debt.total), paid: formatMoney(debt.paid) })}</small></div>
+      <div><strong>{debt.debt_name}</strong><small className="muted">{t('debtTotals', { total: money(debt.total), paid: money(debt.paid) })}</small></div>
       {pendingRows.length > 0 && <button type="button" className="button secondary" onClick={() => onPay({ type: 'month', debtId: debt.debt_id, debtName: debt.debt_name, month, pending })}>{t('payMonth')}</button>}
     </div>
     {!collapsed && <ul id={listId} className="mp-entries">{debt.entries.map((entry) => <EntryRow key={entry.installment.id} entry={entry} term={terms.get(entry.plan_id)} onPay={onPay} />)}</ul>}
@@ -93,9 +94,9 @@ export function MonthsPage() {
     {calendar.data && <div className="mp-months">{calendar.data.map((month) => <article key={month.month} className="panel mp-month">
       <div className="panel-head"><h2>{formatMonth(month.month)}</h2></div>
       <dl className="mp-totals">
-        <div><dt>{t('total')}</dt><dd>{formatMoney(month.total)}</dd></div>
-        <div><dt>{t('paidTotal')}</dt><dd>{formatMoney(month.paid)}</dd></div>
-        <div><dt>{t('pendingTotal')}</dt><dd>{formatMoney(month.pending)}</dd></div>
+        <div><dt>{t('total')}</dt><dd><MoneyText amount={month.total} /></dd></div>
+        <div><dt>{t('paidTotal')}</dt><dd><MoneyText amount={month.paid} /></dd></div>
+        <div><dt>{t('pendingTotal')}</dt><dd><MoneyText amount={month.pending} /></dd></div>
       </dl>
       {month.debts.length === 0 ? <p className="muted">{t('emptyMonth')}</p> : month.debts.map((debt) => <DebtGroup key={debt.debt_id} month={month.month} debt={debt} terms={terms} onPay={setPaying} collapsed={collapsed.has(`${month.month}:${debt.debt_id}`)} onToggle={() => toggle(`${month.month}:${debt.debt_id}`)} />)}
     </article>)}</div>}

@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, CalendarRange, ChartNoAxesCombined, CreditCard, HandCoins, KeyRound, Landmark, LogOut, WalletCards } from 'lucide-react';
 import { NotificationCenter } from '@/modules/debts';
+import { MaskAmountsToggle } from './money-text';
 
 const links = [
   { href: '/dashboard', label: 'dashboard', icon: ChartNoAxesCombined },
@@ -41,5 +42,5 @@ export function AppShell({ children, email }: { children: React.ReactNode; email
       <span className="nav-link" aria-disabled="true" title={t('comingSoon')}><WalletCards size={17} strokeWidth={1.8} />{t('yields')}</span>
     </nav>
     <div className="sidebar-foot">{t('privacyNote')}<br />{t('primaryCurrency')}</div>
-  </aside><div className="main"><header className="topbar"><small>{t('profile')}</small><div className="top-actions"><NotificationCenter /><small>{email}</small><Link href="/settings/password" className="button secondary" aria-label={t('changePassword')} title={t('changePassword')}><KeyRound size={15} /></Link><button onClick={logout} disabled={busy} className="button secondary logout-button" aria-label={t('logout')}><LogOut size={15} /> <span className="desktop-only">{t('logout')}</span></button></div></header><main className="content">{children}</main></div></div>;
+  </aside><div className="main"><header className="topbar"><small>{t('profile')}</small><div className="top-actions"><MaskAmountsToggle /><NotificationCenter /><small className="desktop-only">{email}</small><Link href="/settings/password" className="button secondary" aria-label={t('changePassword')} title={t('changePassword')}><KeyRound size={15} /></Link><button onClick={logout} disabled={busy} className="button secondary logout-button" aria-label={t('logout')}><LogOut size={15} /> <span className="desktop-only">{t('logout')}</span></button></div></header><main className="content">{children}</main></div></div>;
 }

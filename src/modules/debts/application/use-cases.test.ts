@@ -21,7 +21,7 @@ function writerFake() {
   return {
     port: {
       create: call, update: call, archive: call, saveStatement: call, registerPayment: call,
-      updatePayment: call, voidPayment: call, applyCreditBalance: call,
+      voidPayment: call, applyCreditBalance: call,
       updateReminderSettings: call, markNotificationRead: call, snoozeNotification: call,
     } as unknown as DebtWriter,
     call,
@@ -54,12 +54,12 @@ describe('debt application use cases', () => {
     await Promise.all([
       cases.createDebt(fake.port, debtInput, 'attempt-0'), cases.updateDebt(fake.port, 'debt-1', { name: 'Ficticia', expected_version: 1 }), cases.archiveDebt(fake.port, 'debt-1'),
       cases.captureStatement(fake.port, 'debt-1', 'cycle-1', statement), cases.registerPayment(fake.port, 'debt-1', payment, 'attempt-1'),
-      cases.editPayment(fake.port, 'debt-1', 'payment-1', payment), cases.voidPayment(fake.port, 'debt-1', 'payment-1', 'Capturado por error'),
+      cases.voidPayment(fake.port, 'debt-1', 'payment-1', 'Capturado por error'),
       cases.applyCreditBalance(fake.port, 'debt-1', '1.00', 'cycle-1', 'attempt-2'),
       cases.saveReminderSettings(fake.port, 'debt-1', reminders), cases.readNotification(fake.port, 'notification-1'),
       cases.snoozeNotification(fake.port, 'notification-1', '2026-12-15'),
     ]);
-    expect(fake.call).toHaveBeenCalledTimes(11);
+    expect(fake.call).toHaveBeenCalledTimes(10);
     expect(fake.call).toHaveBeenCalledWith('debt-1', payment, 'attempt-1');
     expect(fake.call).toHaveBeenCalledWith(debtInput, 'attempt-0');
     expect(fake.call).toHaveBeenCalledWith('debt-1', '1.00', 'cycle-1', 'attempt-2');

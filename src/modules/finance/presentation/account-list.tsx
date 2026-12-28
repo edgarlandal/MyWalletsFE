@@ -10,7 +10,7 @@ import Decimal from 'decimal.js';
 import { Check, Landmark, Pencil, X } from 'lucide-react';
 import type { Account } from '@/modules/finance/application/contracts';
 import { financeClientModule } from '@/modules/finance/client-module';
-import { formatMoney } from '@/shared/domain/money';
+import { MoneyText } from '@/shared/presentation/money-text';
 import { Rate } from '@/shared/domain/rate';
 
 function createEditAccountSchema(messages: { nameRequired: string; productRequired: string; rateInvalid: string; balanceInvalid: string }) {
@@ -97,7 +97,7 @@ function AccountItem({ account }: { account: Account }) {
   const rate = Rate.fromApiString(account.annual_rate).toPercentString(2);
 
   return <article className="account-item">
-    <div className="account-row"><div className="account-name"><span className="account-icon"><Landmark size={17} /></span><span><strong>{account.name}</strong><small>{account.product_type} · {account.currency} · {t('rateLabel', { rate, type: rateType })}{account.is_archived ? ` · ${t('archived')}` : ''}</small></span></div><div className="account-actions"><span className="amount">{formatMoney(account.balance, account.currency)}</span><button type="button" className="button secondary edit-trigger" onClick={() => setEditing((value) => !value)} aria-expanded={editing} aria-controls={`edit-account-${account.id}`}><Pencil size={15} />{t('action')}</button></div></div>
+    <div className="account-row"><div className="account-name"><span className="account-icon"><Landmark size={17} /></span><span><strong>{account.name}</strong><small>{account.product_type} · {account.currency} · {t('rateLabel', { rate, type: rateType })}{account.is_archived ? ` · ${t('archived')}` : ''}</small></span></div><div className="account-actions"><span className="amount"><MoneyText amount={account.balance} currency={account.currency} /></span><button type="button" className="button secondary edit-trigger" onClick={() => setEditing((value) => !value)} aria-expanded={editing} aria-controls={`edit-account-${account.id}`}><Pencil size={15} />{t('action')}</button></div></div>
     {editing && <AccountEditForm account={account} onCancel={() => setEditing(false)} />}
   </article>;
 }

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import Decimal from 'decimal.js';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
-import { formatMoney } from '@/shared/domain/money';
+import { useFormatMoney } from '@/shared/presentation/money-text';
 import { DateField } from '@/shared/presentation/date-field';
 import { YearMonth } from '../domain/value-objects/year-month';
 import type { ChargeType, InterestMethod, Plan, PlanKind } from '../application/contracts';
@@ -58,6 +58,7 @@ export function validatePlan(kind: PlanKind, values: Record<string, string>, row
 
 export function NewPlanPage({ initialDebtId = '' }: { initialDebtId?: string }) {
   const t = useTranslations('monthlyPayments');
+  const money = useFormatMoney();
   const debts = useDebtOptions();
   const [kind, setKind] = useState<PlanKind>('purchase');
   const [values, setValues] = useState<Record<string, string>>({ debt_id: initialDebtId, purchase_date: today(), charge_type: 'amount', method: 'french', annual_rate: '0' });
@@ -112,7 +113,7 @@ export function NewPlanPage({ initialDebtId = '' }: { initialDebtId?: string }) 
             <option value="">{debts.isPending ? t('loading') : t('selectDebt')}</option>
             {debts.data?.map((option) => <option key={option.id} value={option.id}>{option.name}{option.last_four_digits ? ` · ${option.last_four_digits}` : ''}</option>)}
           </select>
-          {debt && <small className="muted">{t('currentDebt', { amount: formatMoney(debt.current_balance, debt.currency) })}{debt.available_credit !== null ? ` · ${t('availableCredit', { amount: formatMoney(debt.available_credit, debt.currency) })}` : ''}</small>}
+          {debt && <small className="muted">{t('currentDebt', { amount: money(debt.current_balance, debt.currency) })}{debt.available_credit !== null ? ` · ${t('availableCredit', { amount: money(debt.available_credit, debt.currency) })}` : ''}</small>}
           {shown.debt_id && <small id="mp-debt-error" className="form-error">{shown.debt_id}</small>}
         </div>
         <Field id="mp-description" label={t('description')} maxLength={120} value={values.description ?? ''} onChange={set('description')} error={shown.description} />
@@ -121,7 +122,7 @@ export function NewPlanPage({ initialDebtId = '' }: { initialDebtId?: string }) 
           <DateField id="mp-purchase-date" label={t('purchaseDate')} value={values.purchase_date ?? null} max={today()} error={shown.purchase_date} onChange={(value) => setValues((current) => ({ ...current, purchase_date: value ?? '' }))} />
         </>}
         {kind === 'deferral' && <Field id="mp-principal" label={t('principal')} inputMode="decimal" value={values.principal ?? ''} onChange={set('principal')} error={shown.principal}
-          hint={debt ? t('principalMax', { amount: formatMoney(debt.current_balance, debt.currency) }) : undefined} />}
+          hint={debt ? t('principalMax', { amount: money(debt.current_balance, debt.currency) }) : undefined} />}
         {kind !== 'manual' && <>
           <Field id="mp-term" label={t('termMonths')} inputMode="numeric" value={values.term_months ?? ''} onChange={set('term_months')} error={shown.term_months} hint={t('termHint')} />
           <Field id="mp-first-month" label={t('firstMonth')} type="month" value={values.first_month ?? ''} onChange={set('first_month')} error={shown.first_month} hint={t(kind === 'purchase' ? 'firstMonthPurchaseHint' : 'firstMonthDeferralHint')} />

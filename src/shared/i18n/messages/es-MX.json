@@ -18,7 +18,9 @@
     "receivables": "Me deben"
   },
   "privacy": {
-    "masked": "••••••"
+    "masked": "••••••",
+    "hideAmounts": "Ocultar montos",
+    "showAmounts": "Mostrar montos"
   },
   "debts": {
     "summary": {
@@ -66,8 +68,6 @@
     "sortDue": "Próximo pago",
     "ascending": "Ascendente",
     "descending": "Descendente",
-    "hideAmounts": "Ocultar montos",
-    "showAmounts": "Mostrar montos",
     "kind": "Tipo",
     "allKinds": "Todos los tipos",
     "status": "Estado",
@@ -204,14 +204,13 @@
     "estimated": "Estimado",
     "estimateDisclaimer": "Estimación basada en los datos capturados; no es un rendimiento garantizado.",
     "reminders": "Recordatorios",
-    "statementReminder": "Recordarme el corte",
-    "paymentReminder": "Recordarme el pago",
     "daysBefore": "Días de anticipación",
-    "monthlyRecurrence": "Repetir cada mes",
     "utilizationThreshold": "Avisarme si la utilización supera (%)",
     "remindersSaved": "Recordatorios guardados.",
     "saveReminders": "Guardar recordatorios",
     "errorRequired": "Completa este campo.",
+    "errorNotes": "Escribe máximo 500 caracteres.",
+    "sectionError": "No pudimos cargar esta sección.",
     "errorMonthlyPayment": "El pago mensual no puede superar el saldo actual.",
     "errorMoney": "Escribe un monto válido con hasta dos decimales.",
     "errorRate": "Escribe una tasa válida.",
@@ -221,7 +220,6 @@
     "selectCycle": "Selecciona un ciclo",
     "statement_reminder_enabled": "Recordarme la fecha de corte",
     "payment_reminder_enabled": "Recordarme la fecha de pago",
-    "monthly_recurrence": "Repetir cada mes",
     "reminderSettingsHint": "Los recordatorios se configuran y programan desde el servicio.",
     "apiUnavailable": "La API de deudas aún no está disponible. Activa el modo de desarrollo simulado para explorar este módulo."
   },
@@ -230,7 +228,7 @@
     "subtitle": "Avisos de cortes, pagos y actividad de tus deudas.",
     "openCenter": "Abrir notificaciones",
     "viewAll": "Ver todas",
-    "unreadCount": "{count} sin leer",
+    "actionError": "No pudimos actualizar el aviso. Inténtalo de nuevo.",
     "empty": "No tienes notificaciones pendientes.",
     "emptyDescription": "Cuando haya avisos sobre tus cortes o pagos, aparecerán aquí.",
     "loadError": "No se pudieron cargar las notificaciones.",
@@ -254,8 +252,7 @@
     "payment_overdue": "Pago vencido",
     "payment_received": "Pago recibido",
     "overpayment_detected": "Saldo a favor detectado",
-    "high_utilization": "Utilización alta",
-    "readRequestFailed": "No se pudo actualizar la notificación."
+    "high_utilization": "Utilización alta"
   },
   "accounts": {
     "edit": {

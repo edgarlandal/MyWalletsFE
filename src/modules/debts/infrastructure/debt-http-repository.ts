@@ -174,10 +174,6 @@ export class DebtHttpRepository implements DebtReader, DebtWriter {
     return apiRequest<DebtPayment>(await this.path(debtId, '/payments'), send('POST', input, idempotencyKey));
   }
 
-  async updatePayment(debtId: string, paymentId: string, input: Partial<PaymentInput>) {
-    return apiRequest<DebtPayment>(await this.path(debtId, `/payments/${segment(paymentId)}`), send('PATCH', input));
-  }
-
   async voidPayment(debtId: string, paymentId: string, reason: string) {
     await apiRequest<void>(await this.path(debtId, `/payments/${segment(paymentId)}/void`), send('POST', { reason }));
   }

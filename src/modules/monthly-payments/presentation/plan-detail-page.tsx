@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, Pencil, RefreshCw, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatMoney } from '@/shared/domain/money';
+import { MoneyText } from '@/shared/presentation/money-text';
 import { AppError } from '@/shared/domain/errors';
 import { formatCalendarDate } from '@/shared/domain/calendar-date';
 import { ModalDialog } from '@/shared/presentation/modal-dialog';
@@ -60,21 +60,21 @@ export function PlanSummary({ plan, actions = false }: { plan: Plan; actions?: b
       <dl className="detail-list">
         <div><dt>{t('planKind')}</dt><dd>{t(`kinds.${plan.kind}`)}</dd></div>
         <div><dt>{t('status')}</dt><dd>{t(`statuses.${plan.status}`)}</dd></div>
-        <div><dt>{t('principalShort')}</dt><dd>{formatMoney(plan.principal)}</dd></div>
-        {plan.kind !== 'manual' && <div><dt>{t('charge')}</dt><dd>{formatMoney(plan.charge)}</dd></div>}
-        <div><dt>{t('totalToPay')}</dt><dd><strong>{formatMoney(plan.total_to_pay)}</strong></dd></div>
+        <div><dt>{t('principalShort')}</dt><dd><MoneyText amount={plan.principal} /></dd></div>
+        {plan.kind !== 'manual' && <div><dt>{t('charge')}</dt><dd><MoneyText amount={plan.charge} /></dd></div>}
+        <div><dt>{t('totalToPay')}</dt><dd><strong><MoneyText amount={plan.total_to_pay} /></strong></dd></div>
         <div><dt>{t('termMonths')}</dt><dd>{plan.term_months}</dd></div>
-        <div><dt>{t('monthlyShare')}</dt><dd>{formatMoney(plan.monthly_share)}</dd></div>
+        <div><dt>{t('monthlyShare')}</dt><dd><MoneyText amount={plan.monthly_share} /></dd></div>
         {plan.purchase_date && <div><dt>{t('purchaseDate')}</dt><dd>{formatCalendarDate(plan.purchase_date)}</dd></div>}
         {plan.annual_rate && plan.method && <div><dt>{t('annualRate')}</dt><dd>{plan.annual_rate}% · {t(`methods.${plan.method}`)}</dd></div>}
-        {plan.charge_type && <div><dt>{t('chargeType')}</dt><dd>{plan.charge_type === 'percent' ? `${plan.charge_value ?? '0'}%` : formatMoney(plan.charge_value ?? '0')}</dd></div>}
+        {plan.charge_type && <div><dt>{t('chargeType')}</dt><dd>{plan.charge_type === 'percent' ? `${plan.charge_value ?? '0'}%` : <MoneyText amount={plan.charge_value ?? '0'} />}</dd></div>}
       </dl>
     </section>
     <section className="panel table-wrap"><table>
       <caption className="sr-only">{t('installments')}</caption>
       <thead><tr><th scope="col">#</th><th scope="col">{t('month')}</th><th scope="col">{t('amount')}</th><th scope="col">{t('status')}</th><th scope="col">{t('paidOn')}</th>{open && <th scope="col"><span className="sr-only">{t('actions')}</span></th>}</tr></thead>
       <tbody>{plan.installments.map((row) => <tr key={row.id}>
-        <td>{row.number}/{plan.term_months}</td><td>{formatMonth(row.month)}</td><td className="amount">{formatMoney(row.amount)}</td>
+        <td>{row.number}/{plan.term_months}</td><td>{formatMonth(row.month)}</td><td className="amount"><MoneyText amount={row.amount} /></td>
         <td><InstallmentStatus installment={row} /></td><td>{formatCalendarDate(row.paid_on)}</td>
         {open && <td className="mp-row-actions">
           {row.status === 'pending' && <button type="button" className="button secondary" onClick={() => setPaying({ type: 'installment', installmentId: row.id, amount: row.amount, title: `${plan.description} ${row.number}/${plan.term_months}` })}>{t('markPaid')}</button>}
@@ -122,7 +122,7 @@ export function DebtActivePlans({ debtId }: { debtId: string }) {
     {query.isError && <p role="alert" className="form-error">{errorText(query.error, t('loadError'))}</p>}
     {query.data && (query.data.length === 0 ? <p>{t('noActivePlans')}</p> : <ul className="mp-plan-list">{query.data.map((plan) => {
       const paid = plan.installments.filter((row) => row.status === 'paid').length;
-      return <li key={plan.id}><Link className="table-link" href={`/monthly-payments/plans/${plan.id}`}>{plan.description}</Link> · {t(`kinds.${plan.kind}`)} · {formatMoney(plan.monthly_share)}/{t('monthShort')} · {paid}/{plan.term_months}</li>;
+      return <li key={plan.id}><Link className="table-link" href={`/monthly-payments/plans/${plan.id}`}>{plan.description}</Link> · {t(`kinds.${plan.kind}`)} · <MoneyText amount={plan.monthly_share} />/{t('monthShort')} · {paid}/{plan.term_months}</li>;
     })}</ul>)}
   </section>;
 }

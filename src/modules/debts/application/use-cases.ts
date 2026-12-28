@@ -18,7 +18,6 @@ export const updateDebt = (writer: DebtWriter, id: string, input: DebtUpdateInpu
 export const archiveDebt = (writer: DebtWriter, id: string) => writer.archive(id);
 export const captureStatement = (writer: DebtWriter, id: string, cycleId: string, input: StatementInput) => writer.saveStatement(id, cycleId, input);
 export const registerPayment = (writer: DebtWriter, id: string, input: PaymentInput, key: string) => writer.registerPayment(id, input, key);
-export const editPayment = (writer: DebtWriter, debtId: string, paymentId: string, input: Partial<PaymentInput>) => writer.updatePayment(debtId, paymentId, input);
 export const voidPayment = (writer: DebtWriter, debtId: string, paymentId: string, reason: string) => writer.voidPayment(debtId, paymentId, reason);
 export const applyCreditBalance = (writer: DebtWriter, debtId: string, amount: string, cycleId: string, key: string) => writer.applyCreditBalance(debtId, amount, cycleId, key);
 export const saveReminderSettings = (writer: DebtWriter, id: string, input: ReminderSettings) => writer.updateReminderSettings(id, input);

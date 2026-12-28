@@ -6,10 +6,12 @@ import { DayPicker } from 'react-day-picker';
 import { es } from 'react-day-picker/locale';
 import { addYears, format, isValid, parse } from 'date-fns';
 import { CalendarDays } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import 'react-day-picker/style.css';
 
 const ISO = 'yyyy-MM-dd';
+// Browser time zone on purpose: values are local-midnight dates, so any other zone could show another day.
+const longDate = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' });
 
 /**
  * YYYY-MM-DD → local-midnight Date (undefined when empty or not a real date).
@@ -47,7 +49,6 @@ export type DateFieldProps = {
 /** Accessible date field: label + button that opens a keyboard-navigable calendar. Works with React Hook Form's Controller. */
 export function DateField({ label, value, onChange, onBlur, min, max, error, hint, disabled, clearable, id, name, ref }: DateFieldProps) {
   const t = useTranslations('datePicker');
-  const formatter = useFormatter();
   const autoId = useId();
   const fieldId = id ?? autoId;
   const [open, setOpen] = useState(false);
@@ -78,7 +79,7 @@ export function DateField({ label, value, onChange, onBlur, min, max, error, hin
           aria-labelledby={`${fieldId}-label ${fieldId}-value`} aria-describedby={describedBy} data-invalid={error ? true : undefined}
         >
           <span id={`${fieldId}-value`} className={selected ? undefined : 'date-field-placeholder'}>
-            {selected ? formatter.dateTime(selected, { dateStyle: 'long' }) : t('placeholder')}
+            {selected ? longDate.format(selected) : t('placeholder')}
           </span>
           <CalendarDays size={17} aria-hidden="true" />
         </button>

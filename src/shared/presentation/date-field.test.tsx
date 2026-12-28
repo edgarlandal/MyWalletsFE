@@ -44,6 +44,11 @@ describe('DateField', () => {
     expect(screen.getByText('Selecciona una fecha')).toBeInTheDocument();
   });
 
+  it('keeps the day when the app time zone is behind the browser', () => {
+    render(<NextIntlClientProvider locale="es-MX" timeZone="Pacific/Pago_Pago" messages={messages}><DateField label="Fecha de pago" value="2026-12-15" onChange={() => {}} /></NextIntlClientProvider>);
+    expect(trigger()).toHaveAccessibleName('Fecha de pago 15 de diciembre de 2026');
+  });
+
   it('opens a calendar and returns the picked day as YYYY-MM-DD', async () => {
     const spy = vi.fn();
     const user = userEvent.setup();

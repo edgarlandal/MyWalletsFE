@@ -1,8 +1,4 @@
-import type { components } from '@/shared/infrastructure/api-types/schema';
-
 export type Credentials = { email: string; password: string };
-export type UserResponse = components['schemas']['UserResponse'];
-export type TokenResponse = components['schemas']['TokenResponse'];
 
 export interface IdentityGateway {
   register(credentials: Credentials): Promise<void>;

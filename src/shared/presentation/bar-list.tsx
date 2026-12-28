@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { formatMoney } from '@/shared/domain/money';
+import { MoneyText } from '@/shared/presentation/money-text';
 
 export type BarListItem = { key: string; label: string; value: string };
 
@@ -11,7 +11,7 @@ export function BarList({ items, label, color, currency = 'MXN' }: { items: BarL
     {items.map((item) => <li key={item.key}>
       <span className="bar-list-label">{item.label}</span>
       <span className="bar-list-track" aria-hidden="true"><span className="bar-list-bar" style={{ width: `${max ? (size(item) / max) * 100 : 0}%` }} /></span>
-      <span className="amount">{formatMoney(item.value, currency)}</span>
+      <span className="amount"><MoneyText amount={item.value} currency={currency} /></span>
     </li>)}
   </ul>;
 }

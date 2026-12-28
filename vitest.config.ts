@@ -13,6 +13,7 @@ export default defineConfig({
       include: [
         'src/shared/domain/money.ts', 'src/shared/domain/rate.ts', 'src/modules/debts/application/use-cases.ts',
         'src/modules/monthly-payments/domain/**/*.ts', 'src/modules/monthly-payments/application/**/*.ts',
+        'src/modules/identity/presentation/safe-destination.ts', 'src/shared/infrastructure/http/same-origin.ts', 'src/app/api/v1/**/route.ts',
       ],
       // Type-only files have no runtime code to cover.
       exclude: ['**/*.test.ts', 'src/modules/monthly-payments/domain/entities/**', 'src/modules/monthly-payments/application/dto/**', 'src/modules/monthly-payments/application/ports/**'],

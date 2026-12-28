@@ -6,7 +6,7 @@ import Decimal from 'decimal.js';
 import { AlertTriangle } from 'lucide-react';
 import type { DebtsSummary } from '../application/contracts';
 import { useDebtsSummary } from './query-hooks';
-import { DebtMoney } from './financial-components';
+import { MoneyText } from '@/shared/presentation/money-text';
 import { formatCalendarDate } from '@/shared/domain/calendar-date';
 
 type Upcoming = DebtsSummary['upcoming'][number];
@@ -18,9 +18,9 @@ function UpcomingRow({ item }: { item: Upcoming }) {
   const isCard = item.kind === 'credit_card';
   return <li className="summary-due-row">
     <Link href={`/debts/${item.debt_id}`} className="table-link">{item.name}</Link>
-    <strong className="amount"><DebtMoney amount={isCard ? item.no_interest_remaining : item.monthly_payment} currency="MXN" /></strong>
+    <strong className="amount"><MoneyText amount={isCard ? item.no_interest_remaining : item.monthly_payment} currency="MXN" /></strong>
     <span>{t('dueOn', { date: formatCalendarDate(item.due_date), days: item.days_until_due })}</span>
-    <span>{!isCard ? t('monthlyPayment') : isZero(item.minimum_remaining) ? t('minimumCovered') : <>{t('minimum')} <DebtMoney amount={item.minimum_remaining} currency="MXN" /></>}</span>
+    <span>{!isCard ? t('monthlyPayment') : isZero(item.minimum_remaining) ? t('minimumCovered') : <>{t('minimum')} <MoneyText amount={item.minimum_remaining} currency="MXN" /></>}</span>
   </li>;
 }
 
@@ -41,8 +41,8 @@ export function DebtsSummaryPanel() {
   return <section className="debts-summary" aria-labelledby="debts-summary-title">
     <div className="debts-summary-lead">
       <h2 id="debts-summary-title">{hasCards ? t('noInterestTitle') : t('loanPaymentsTitle')}</h2>
-      <strong className="debts-summary-amount"><DebtMoney amount={lead} currency="MXN" /></strong>
-      {hasCards && <p>{isZero(summary.this_period.minimum_remaining_total) ? t('allMinimumsCovered') : <>{t('minimumNote')} <DebtMoney amount={summary.this_period.minimum_remaining_total} currency="MXN" /></>}</p>}
+      <strong className="debts-summary-amount"><MoneyText amount={lead} currency="MXN" /></strong>
+      {hasCards && <p>{isZero(summary.this_period.minimum_remaining_total) ? t('allMinimumsCovered') : <>{t('minimumNote')} <MoneyText amount={summary.this_period.minimum_remaining_total} currency="MXN" /></>}</p>}
       {summary.counts.overdue > 0 && <p className="debts-summary-alert"><AlertTriangle size={15} aria-hidden="true" />{t('overdue', { count: summary.counts.overdue })}</p>}
       {next ? <Link className="button debts-summary-cta" href={`/debts/${next.debt_id}`}>{t('payNext', { name: next.name })}</Link> : <p>{t('nothingDue')}</p>}
     </div>
@@ -51,7 +51,7 @@ export function DebtsSummaryPanel() {
       {summary.upcoming.length ? <ol className="summary-due-list">{summary.upcoming.map((item) => <UpcomingRow key={item.debt_id} item={item} />)}</ol> : <p className="muted">{t('nothingDue')}</p>}
       {summary.counts.missing_statement > 0 && <p className="debts-summary-warning" role="status">{t('missingStatement', { count: summary.counts.missing_statement })}</p>}
       <div className="debts-summary-totals">
-        <span>{t('totalBalance')} <strong className="amount"><DebtMoney amount={summary.total_balance} currency="MXN" /></strong></span>
+        <span>{t('totalBalance')} <strong className="amount"><MoneyText amount={summary.total_balance} currency="MXN" /></strong></span>
         {utilization && <span>{t('utilization')} <strong>{utilization}</strong></span>}
       </div>
     </div>

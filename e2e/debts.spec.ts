@@ -3,7 +3,7 @@ import { pickDate } from './date-field';
 
 // The proxy only checks that a session cookie exists; in mock mode (dev:mock) the layout uses a demo user.
 test.beforeEach(async ({ context, baseURL }) => {
-  await context.addCookies([{ name: 'mywallets_session', value: 'e2e-mock-session', url: baseURL ?? 'http://127.0.0.1:3000' }]);
+  await context.addCookies([{ name: 'mywallets_session', value: 'e2e-mock-session', url: baseURL ?? 'http://localhost:3000' }]);
 });
 
 test('creates a debt, captures its cycle, pays, records overpayment, and reads the alert', async ({ page }) => {

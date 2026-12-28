@@ -6,7 +6,7 @@ import Decimal from 'decimal.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatMoney } from '@/shared/domain/money';
+import { MoneyText, useFormatMoney } from '@/shared/presentation/money-text';
 import { AppError } from '@/shared/domain/errors';
 import { ModalDialog } from '@/shared/presentation/modal-dialog';
 import { Field, isPositiveMoney, splitApiError } from '@/shared/presentation/form-helpers';
@@ -29,14 +29,15 @@ export function netPosition(owed: string, owedToMe: string) {
 
 function Totals({ totalPending }: { totalPending: string }) {
   const t = useTranslations('receivables');
+  const money = useFormatMoney();
   const debt = useQuery({ queryKey: rm.keys.totalDebt, queryFn: () => rm.totalDebt(), staleTime: 15_000 });
   const net = debt.data === undefined ? null : netPosition(debt.data, totalPending);
   const pending = debt.isPending ? '…' : '—';
   return <section className="stat-grid receivables-stats" aria-label={t('totals')}>
-    <div className="stat"><span className="stat-label">{t('iOwe')}</span><div className="stat-value">{debt.data === undefined ? pending : formatMoney(debt.data)}</div>
+    <div className="stat"><span className="stat-label">{t('iOwe')}</span><div className="stat-value">{debt.data === undefined ? pending : money(debt.data)}</div>
       {debt.isError && <div className="stat-note form-error">{t('debtError')}</div>}</div>
-    <div className="stat"><span className="stat-label">{t('owedToMe')}</span><div className="stat-value">{formatMoney(totalPending)}</div></div>
-    <div className="stat"><span className="stat-label">{t('net')}</span><div className="stat-value">{net ? formatMoney(net.amount) : pending}</div>
+    <div className="stat"><span className="stat-label">{t('owedToMe')}</span><div className="stat-value"><MoneyText amount={totalPending} /></div></div>
+    <div className="stat"><span className="stat-label">{t('net')}</span><div className="stat-value">{net ? money(net.amount) : pending}</div>
       {net && <div className="stat-note">{net.inFavor ? t('inFavor') : t('netNote')}</div>}</div>
   </section>;
 }
@@ -79,6 +80,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
 
 function PayDialog({ receivable, onClose }: { receivable: Receivable; onClose: () => void }) {
   const t = useTranslations('receivables');
+  const money = useFormatMoney();
   const [amount, setAmount] = useState(receivable.remaining);
   const [error, setError] = useState('');
   const command = useReceivablesCommand((value: string) => rm.pay(receivable.id, { amount: value }));
@@ -89,7 +91,7 @@ function PayDialog({ receivable, onClose }: { receivable: Receivable; onClose: (
     event.preventDefault();
     if (command.isPending) return;
     const next = !isPositiveMoney(amount) ? t('amountInvalid')
-      : new Decimal(amount.trim()).gt(receivable.remaining) ? t('exceedsRemaining', { remaining: formatMoney(receivable.remaining) }) : '';
+      : new Decimal(amount.trim()).gt(receivable.remaining) ? t('exceedsRemaining', { remaining: money(receivable.remaining) }) : '';
     setError(next);
     if (next) return;
     command.mutate(amount.trim(), { onSuccess: () => { toast.success(t('paymentSaved')); onClose(); } });
@@ -97,7 +99,7 @@ function PayDialog({ receivable, onClose }: { receivable: Receivable; onClose: (
 
   return <ModalDialog labelledBy="rcv-pay-title" onClose={onClose}>
     <div className="panel-head"><h2 id="rcv-pay-title">{t('payTitle', { name: receivable.debtor })}</h2><button type="button" className="icon-button" onClick={onClose} aria-label={t('close')}><X size={17} /></button></div>
-    <p>{t('remaining')}: <strong>{formatMoney(receivable.remaining)}</strong></p>
+    <p>{t('remaining')}: <strong><MoneyText amount={receivable.remaining} /></strong></p>
     <form className="edit-fields" onSubmit={submit} noValidate>
       <Field id="rcv-pay-amount" label={t('amount')} inputMode="decimal" value={amount} error={shown} onChange={(event) => setAmount(event.target.value)} />
       {api.general && <p role="alert" className="form-error">{api.general}</p>}
@@ -111,7 +113,7 @@ function DeleteDialog({ receivable, onClose }: { receivable: Receivable; onClose
   const command = useReceivablesCommand(() => rm.remove(receivable.id));
   return <ModalDialog role="alertdialog" labelledBy="rcv-delete-title" onClose={onClose}>
     <h2 id="rcv-delete-title">{t('deleteConfirm')}</h2>
-    <p className="muted">{receivable.debtor} · {formatMoney(receivable.amount)}</p>
+    <p className="muted">{receivable.debtor} · <MoneyText amount={receivable.amount} /></p>
     {command.isError && <p role="alert" className="form-error">{errorText(command.error, t('saveError'))}</p>}
     <div className="edit-actions"><button type="button" className="button secondary" onClick={onClose}>{t('cancel')}</button>
       <button type="button" className="button danger" disabled={command.isPending} onClick={() => command.mutate(undefined, { onSuccess: () => { toast.success(t('deleted')); onClose(); } })}>{command.isPending ? t('saving') : t('delete')}</button></div>
@@ -141,9 +143,9 @@ export function ReceivablesPage() {
           <tbody>{rows.map((item) => <tr key={item.id} className={item.settled ? 'receivable-settled' : undefined}>
             <td>{item.debtor}</td>
             <td>{item.reason ?? '—'}</td>
-            <td className="amount">{formatMoney(item.amount)}</td>
-            <td className="amount">{formatMoney(item.paid_amount)}</td>
-            <td className="amount">{item.settled ? <span className="pill">{t('settled')}</span> : formatMoney(item.remaining)}</td>
+            <td className="amount"><MoneyText amount={item.amount} /></td>
+            <td className="amount"><MoneyText amount={item.paid_amount} /></td>
+            <td className="amount">{item.settled ? <span className="pill">{t('settled')}</span> : <MoneyText amount={item.remaining} />}</td>
             <td><div className="receivable-actions">
               {!item.settled && <button type="button" className="button secondary" onClick={() => setPaying(item)}>{t('pay')}</button>}
               <button type="button" className="icon-button" onClick={() => setDeleting(item)} aria-label={t('deleteLabel', { name: item.debtor })}><Trash2 size={16} /></button>

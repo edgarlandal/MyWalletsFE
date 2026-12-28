@@ -204,12 +204,6 @@ function handlersFor(base: Base) {
       if (overpayment.gt(0)) mockNotifications.unshift({ id: crypto.randomUUID(), type: 'overpayment_detected', debt_id: debt.id, cycle_id: cycle?.id ?? null, title: 'Saldo a favor de prueba', message: 'El pago simulado superó el saldo pendiente.', due_date: null, status: 'pending', snoozed_until: null, created_at: new Date().toISOString() });
       return HttpResponse.json(payment, { status: 201 });
     }),
-    http.patch(`${root}/:debtId/payments/:paymentId`, async ({ params, request }) => {
-      const payment = mockPayments.find((item) => item.id === params.paymentId && item.debt_id === params.debtId);
-      if (!payment) return error(404, 'not_found', 'Pago no encontrado.');
-      Object.assign(payment, await request.json());
-      return HttpResponse.json(payment);
-    }),
     http.post(`${root}/:debtId/payments/:paymentId/void`, async ({ params, request }) => {
       const payment = mockPayments.find((item) => item.id === params.paymentId && item.debt_id === params.debtId);
       if (!payment) return error(404, 'not_found', 'Pago no encontrado.');
@@ -262,4 +256,8 @@ export const debtHandlers = [
     notification.snoozed_until = body.snoozed_until;
     return noContent();
   }),
+  http.get('/api/v1/monthly-payments/plans', () => HttpResponse.json([])),
+  http.get('/api/v1/accounts', () => HttpResponse.json([])),
+  // Keep last: in mock mode nothing may reach the real API.
+  http.all('/api/v1/*', ({ request }) => error(501, 'not_mocked', `Sin simulación para ${request.method} ${new URL(request.url).pathname}.`)),
 ];

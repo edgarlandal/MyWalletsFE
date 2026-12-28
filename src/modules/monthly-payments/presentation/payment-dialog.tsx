@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatMoney } from '@/shared/domain/money';
+import { MoneyText, useFormatMoney } from '@/shared/presentation/money-text';
 import { DateField } from '@/shared/presentation/date-field';
 import { ModalDialog } from '@/shared/presentation/modal-dialog';
 import { monthlyPaymentsModule as mp } from '../module';
@@ -21,6 +21,7 @@ type Submit = { paid_on: string; amount?: string; source_account_id?: string };
 /** Pays one installment (amount editable) or every pending installment of a debt in a month (one account charge). */
 export function PaymentDialog({ target, onClose }: { target: PaymentTarget; onClose: () => void }) {
   const t = useTranslations('monthlyPayments');
+  const money = useFormatMoney();
   const accounts = useSourceAccounts();
   const [paidOn, setPaidOn] = useState<string | null>(today());
   const [amount, setAmount] = useState(target.type === 'installment' ? target.amount : '');
@@ -53,7 +54,7 @@ export function PaymentDialog({ target, onClose }: { target: PaymentTarget; onCl
   return <ModalDialog labelledBy="mp-pay-title" onClose={onClose}>
     <div className="panel-head"><h2 id="mp-pay-title">{title}</h2><button type="button" className="icon-button" onClick={onClose} aria-label={t('close')}><X size={17} /></button></div>
     <p className="muted">{t('paymentNotice')}</p>
-    {target.type === 'month' && <p>{t('monthPending')}: <strong>{formatMoney(target.pending)}</strong></p>}
+    {target.type === 'month' && <p>{t('monthPending')}: <strong><MoneyText amount={target.pending} /></strong></p>}
     <form className="edit-fields" onSubmit={submit} noValidate>
       <DateField id="mp-paid-on" label={t('paidOn')} value={paidOn} max={today()} error={shown.paid_on} onChange={(value) => setPaidOn(value)} />
       {target.type === 'installment' && <Field id="mp-amount" label={t('amount')} inputMode="decimal" value={amount} error={shown.amount} onChange={(event) => setAmount(event.target.value)} />}
@@ -63,7 +64,7 @@ export function PaymentDialog({ target, onClose }: { target: PaymentTarget; onCl
         <label htmlFor="mp-account">{t('sourceAccount')}</label>
         <select id="mp-account" value={accountId} aria-invalid={shown.source_account_id ? true : undefined} aria-describedby={shown.source_account_id ? 'mp-account-error' : undefined} onChange={(event) => setAccountId(event.target.value)}>
           <option value="">{accounts.isPending ? t('loading') : t('selectAccount')}</option>
-          {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name} · {formatMoney(account.balance, account.currency)}</option>)}
+          {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.name} · {money(account.balance, account.currency)}</option>)}
         </select>
         {accounts.isError && <small className="form-error">{t('accountsError')}</small>}
         {shown.source_account_id && <small id="mp-account-error" className="form-error">{shown.source_account_id}</small>}

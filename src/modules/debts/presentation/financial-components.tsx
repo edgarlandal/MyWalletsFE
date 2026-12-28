@@ -1,11 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { AlertCircle, BadgeCheck, CheckCircle2, Clock3, CircleDollarSign, Eye, EyeOff, Hourglass, XCircle } from 'lucide-react';
+import { AlertCircle, BadgeCheck, CheckCircle2, Clock3, CircleDollarSign, Hourglass, XCircle } from 'lucide-react';
 import Decimal from 'decimal.js';
 import type { CycleStatus, Debt } from '../application/contracts';
-import { formatMoney } from '@/shared/domain/money';
-import { useMaskedAmounts } from '@/shared/presentation/use-masked-amounts';
+import { MoneyText } from '@/shared/presentation/money-text';
 
 const cycleIcons = {
   upcoming: Clock3,
@@ -25,8 +24,6 @@ export function CycleStatusBadge({ status }: { status: CycleStatus }) {
 
 export function UtilizationBar({ ratio, currency, used, limit }: { ratio: string | null; currency: string; used: string; limit: string | null }) {
   const t = useTranslations('debts');
-  const [masked] = useMaskedAmounts();
-  const mask = useTranslations('privacy')('masked');
   if (ratio === null || limit === null) return <p className="muted">{t('utilizationUnavailable')}</p>;
   const percent = new Decimal(ratio).mul(100).toFixed(1);
   const clampedRatio = Decimal.min(Decimal.max(new Decimal(ratio), 0), 1).toString();
@@ -34,7 +31,7 @@ export function UtilizationBar({ ratio, currency, used, limit }: { ratio: string
   return <div className="utilization">
     <div className="utilization-label"><span>{t('utilization')}</span><strong>{percent}%</strong></div>
     <div className="utilization-track" aria-hidden="true"><span className="utilization-fill" style={{ width: `${clampedPercent}%` }} /></div>
-    <small className="muted">{masked ? mask : formatMoney(used, currency)} {t('of')} {masked ? mask : formatMoney(limit, currency)}</small>
+    <small className="muted"><MoneyText amount={used} currency={currency} /> {t('of')} <MoneyText amount={limit} currency={currency} /></small>
   </div>;
 }
 
@@ -47,22 +44,6 @@ export function LastUpdated({ timestamp }: { timestamp: string | null }) {
   const t = useTranslations('debts');
   if (!timestamp) return <small className="muted">{t('notUpdated')}</small>;
   return <small className="muted">{t('lastUpdated', { date: new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(timestamp))})}</small>;
-}
-
-/** Follows "Ocultar montos" unless `masked` is given (e.g. amounts the user is typing must stay visible). */
-export function DebtMoney({ amount, currency, masked }: { amount: string | null; currency: string; masked?: boolean }) {
-  const t = useTranslations('privacy');
-  const [maskedSetting] = useMaskedAmounts();
-  if (amount === null) return <span className="muted">—</span>;
-  return <span>{masked ?? maskedSetting ? t('masked') : formatMoney(amount, currency)}</span>;
-}
-
-export function MaskAmountsToggle() {
-  const t = useTranslations('debts');
-  const [masked, setMasked] = useMaskedAmounts();
-  return <button className="button secondary" type="button" onClick={() => setMasked(!masked)} aria-pressed={masked}>
-    {masked ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}{masked ? t('showAmounts') : t('hideAmounts')}
-  </button>;
 }
 
 export function EmptyState({ title, description, action }: { title: string; description: string; action?: React.ReactNode }) {

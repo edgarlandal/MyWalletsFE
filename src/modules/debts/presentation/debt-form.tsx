@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Debt, DebtKind, DebtWriteInput } from '../application/contracts';
+import type { Debt, DebtKind, DebtUpdateInput, DebtWriteInput } from '../application/contracts';
 import { DEBT_KIND_CONFIGURATION, type DebtFormField } from '../domain/debt-kind-config';
 import { useCreateDebt, useUpdateDebt } from './query-hooks';
 import { Rate } from '@/shared/domain/rate';
@@ -24,14 +24,16 @@ export type DebtFormValues = {
 };
 
 const decimalPattern = /^\d+(\.\d{1,2})?$/;
+const sameAmount = (a: string, b: string) => decimalPattern.test(a) && new Decimal(a).eq(b);
 const debtFormFieldMap: Partial<Record<string, FieldPath<DebtFormValues>>> = {
   name: 'name', issuer_name: 'issuerName', kind: 'kind', last_four_digits: 'lastFour', credit_limit: 'creditLimit',
   original_amount: 'originalAmount', current_balance: 'currentBalance', statement_day: 'statementDay', due_day: 'dueDay',
   ordinary_rate: 'ratePercent', ordinary_rate_type: 'rateType', monthly_payment: 'monthlyPayment', term_months: 'termMonths',
-  next_due_date: 'nextDueDate',
+  next_due_date: 'nextDueDate', notes: 'notes',
 };
 
-export function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digits' | 'day' | 'date' | 'monthlyPayment', string>, editing: boolean) {
+/** Pass the stored debt when editing. */
+export function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' | 'digits' | 'day' | 'date' | 'monthlyPayment' | 'notes', string>, debt?: Pick<Debt, 'current_balance' | 'monthly_payment'>) {
   return z.object({
     name: z.string().trim().min(1, messages.required).max(120),
     issuerName: z.string().trim().min(1, messages.required).max(120),
@@ -46,22 +48,24 @@ export function buildDebtSchema(messages: Record<'required' | 'money' | 'rate' |
     nextDueDate: z.string().refine((value) => value === '' || parseCalendarDate(value) !== undefined, messages.date),
     ratePercent: z.string().refine((value) => value === '' || /^\d+(\.\d{1,6})?$/.test(value), messages.rate),
     rateType: z.enum(['nominal', 'effective']),
-    notes: z.string().max(500),
+    notes: z.string().max(500, messages.notes),
     monthlyPayment: z.string().refine((value) => value === '' || decimalPattern.test(value), messages.money),
     termMonths: z.string().refine((value) => value === '' || /^\d+$/.test(value), messages.required),
   }).superRefine((values, context) => {
     const fields = DEBT_KIND_CONFIGURATION[values.kind].formFields;
     const required: Partial<Record<DebtFormField, keyof DebtFormValues>> = {
       creditLimit: 'creditLimit', originalAmount: 'originalAmount', statementDay: 'statementDay',
-      dueDay: 'dueDay', monthlyPayment: 'monthlyPayment', termMonths: 'termMonths',
-      // The API cannot change next_due_date after creation, so it is only required (and shown) when creating.
-      ...(editing ? {} : { nextDueDate: 'nextDueDate' as const }),
+      dueDay: 'dueDay', monthlyPayment: 'monthlyPayment',
+      // The API does not return the stored term (blank keeps it) and cannot change next_due_date, so both are only required when creating.
+      ...(debt ? {} : { termMonths: 'termMonths' as const, nextDueDate: 'nextDueDate' as const }),
     };
     for (const field of fields) {
       const input = required[field];
       if (input && values[input] === '') context.addIssue({ code: 'custom', path: [input], message: messages.required });
     }
-    if ((fields as readonly DebtFormField[]).includes('monthlyPayment') && decimalPattern.test(values.monthlyPayment)
+    // Payments can bring the balance below a valid monthly payment; that must not block editing the other fields.
+    const unchanged = debt && sameAmount(values.currentBalance, debt.current_balance) && sameAmount(values.monthlyPayment, debt.monthly_payment);
+    if (!unchanged && (fields as readonly DebtFormField[]).includes('monthlyPayment') && decimalPattern.test(values.monthlyPayment)
       && decimalPattern.test(values.currentBalance) && new Decimal(values.monthlyPayment).gt(values.currentBalance)) {
       context.addIssue({ code: 'custom', path: ['monthlyPayment'], message: messages.monthlyPayment });
     }
@@ -82,7 +86,7 @@ const fieldConfigs: Partial<Record<DebtFormField, FieldConfig>> = {
   termMonths: { label: 'termMonths', kind: 'day', formKey: 'termMonths' },
 };
 
-type Attempt = { body: string; key: string };
+export type Attempt = { body: string; key: string };
 export function nextAttempt(previous: Attempt | null, body: string): Attempt {
   return previous?.body === body ? previous : { body, key: crypto.randomUUID() };
 }
@@ -118,12 +122,21 @@ export function toWriteInput(values: DebtFormValues): DebtWriteInput {
   return input;
 }
 
+/** Unchanged amounts are left out (the API re-checks the monthly payment when it gets them); emptied optional texts are cleared. */
+export function toUpdateInput(values: DebtFormValues, debt: Debt): DebtUpdateInput {
+  const input: DebtUpdateInput = { ...toWriteInput(values), notes: values.notes || null, expected_version: debt.version };
+  if (sameAmount(values.currentBalance, debt.current_balance)) delete input.current_balance;
+  if (sameAmount(values.monthlyPayment, debt.monthly_payment)) delete input.monthly_payment;
+  if ((DEBT_KIND_CONFIGURATION[values.kind].formFields as readonly DebtFormField[]).includes('lastFour')) input.last_four_digits = values.lastFour || null;
+  return input;
+}
+
 export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }) {
   const t = useTranslations('debts');
   const [serverError, setServerError] = useState('');
   const createMutation = useCreateDebt();
   const updateMutation = useUpdateDebt(debt?.id ?? '');
-  const schema = buildDebtSchema({ required: t('errorRequired'), money: t('errorMoney'), rate: t('errorRate'), digits: t('errorDigits'), day: t('errorDay'), date: t('dateRequired'), monthlyPayment: t('errorMonthlyPayment') }, Boolean(debt));
+  const schema = buildDebtSchema({ required: t('errorRequired'), money: t('errorMoney'), rate: t('errorRate'), digits: t('errorDigits'), day: t('errorDay'), date: t('dateRequired'), monthlyPayment: t('errorMonthlyPayment'), notes: t('errorNotes') }, debt);
   const form = useForm<DebtFormValues>({
     resolver: zodResolver(schema),
     defaultValues: debt ? {
@@ -161,13 +174,13 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
 
   async function submit(values: DebtFormValues) {
     setServerError('');
-    const input = toWriteInput(values);
     try {
       if (debt) {
-        await updateMutation.mutateAsync({ ...input, expected_version: debt.version });
+        await updateMutation.mutateAsync(toUpdateInput(values, debt));
         toast.success(t('updated'));
       }
       else {
+        const input = toWriteInput(values);
         const next = nextAttempt(attempt, JSON.stringify(input));
         setAttempt(next);
         await createMutation.mutateAsync({ input, idempotencyKey: next.key });
@@ -219,7 +232,7 @@ export function DebtForm({ debt, onClose }: { debt?: Debt; onClose: () => void }
           <div className="field"><label htmlFor="debt-kind">{t('kind')}</label><select id="debt-kind" disabled={Boolean(debt)} {...form.register('kind')}>{Object.entries(kindLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></div>
           <div className="field"><label htmlFor="debt-balance">{t('currentBalanceInput')}</label><input id="debt-balance" inputMode="decimal" {...form.register('currentBalance')} />{form.formState.errors.currentBalance && <small className="form-error">{form.formState.errors.currentBalance.message}</small>}</div>
           {config.formFields.map(renderField)}
-          <div className="field"><label htmlFor="debt-notes">{t('notes')}</label><textarea id="debt-notes" rows={3} {...form.register('notes')} /></div>
+          <div className="field"><label htmlFor="debt-notes">{t('notes')}</label><textarea id="debt-notes" rows={3} aria-describedby={form.formState.errors.notes ? 'debt-notes-error' : undefined} {...form.register('notes')} />{form.formState.errors.notes && <small id="debt-notes-error" className="form-error">{form.formState.errors.notes.message}</small>}</div>
         </div>
         {serverError && <p role="alert" className="form-error">{serverError}</p>}
         <div className="edit-actions"><button type="button" className="button secondary" onClick={requestClose}>{t('cancel')}</button><button className="button" disabled={isSaving}>{isSaving ? t('saving') : debt ? t('saveChanges') : t('save')}</button></div>
