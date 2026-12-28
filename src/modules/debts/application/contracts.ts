@@ -7,7 +7,8 @@ import type { components } from '@/shared/infrastructure/api-types/schema';
 export type DebtKind = 'credit_card' | 'personal_loan' | 'auto_loan' | 'mortgage' | 'other';
 export type DebtStatus = 'active' | 'archived';
 export type CycleStatus = 'upcoming' | 'open_to_pay' | 'partially_paid' | 'minimum_paid' | 'paid' | 'overpaid' | 'overdue';
-export type PaymentKind = 'regular' | 'extra' | 'installment';
+/** What a payment can be recorded as; the history also has applied credit and old installments. */
+export type PaymentKind = 'regular' | 'extra';
 export type PaymentStatus = 'active' | 'voided';
 export type NotificationType = 'statement_cut_upcoming' | 'payment_due_upcoming' | 'payment_due_today' | 'payment_overdue' | 'payment_received' | 'overpayment_detected' | 'high_utilization';
 export type NotificationStatus = 'pending' | 'sent' | 'read' | 'dismissed';
@@ -63,7 +64,7 @@ export type DebtPayment = {
   amount: string;
   paid_on: string;
   source_account_id: string | null;
-  kind: PaymentKind;
+  kind: PaymentKind | 'credit_apply' | 'installment';
   status: PaymentStatus;
   overpayment_amount: string;
   note: string | null;

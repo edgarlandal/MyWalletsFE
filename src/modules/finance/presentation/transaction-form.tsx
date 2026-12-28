@@ -12,7 +12,7 @@ import { DateField } from '@/shared/presentation/date-field';
 
 const transactionSchema = z.object({
   accountId: z.string().uuid('Selecciona una cuenta válida.'),
-  kind: z.enum(['income', 'expense', 'interest', 'fee', 'adjustment']),
+  kind: z.enum(['income', 'expense', 'interest', 'fee']),
   amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Usa un monto con hasta dos decimales.').refine((value) => new Decimal(value).greaterThan(0), 'El monto debe ser mayor a cero.'),
   description: z.string().trim().min(1, 'Escribe una descripción.').max(240),
   category: z.string().max(80),
@@ -45,7 +45,7 @@ export function TransactionForm({ accounts }: { accounts: Account[] }) {
     <div className="panel-head"><h2>Registrar movimiento</h2></div>
     {!accounts.length ? <div className="empty">Primero agrega una cuenta para poder asignar el movimiento.</div> : <>
       <div className="field"><label htmlFor="accountId">Cuenta</label><select id="accountId" aria-describedby={form.formState.errors.accountId ? 'transaction-account-error' : undefined} {...form.register('accountId')}>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select>{form.formState.errors.accountId && <small id="transaction-account-error" className="form-error">{form.formState.errors.accountId.message}</small>}</div>
-      <div className="field"><label htmlFor="kind">Tipo de movimiento</label><select id="kind" {...form.register('kind')}><option value="expense">Gasto</option><option value="income">Ingreso</option><option value="interest">Interés abonado</option><option value="fee">Comisión</option><option value="adjustment">Ajuste</option></select></div>
+      <div className="field"><label htmlFor="kind">Tipo de movimiento</label><select id="kind" {...form.register('kind')}><option value="expense">Gasto</option><option value="income">Ingreso</option><option value="interest">Interés abonado</option><option value="fee">Comisión</option></select></div>
       <div className="field"><label htmlFor="amount">Monto (MXN)</label><input id="amount" inputMode="decimal" aria-describedby={form.formState.errors.amount ? 'transaction-amount-error' : undefined} {...form.register('amount')} />{form.formState.errors.amount && <small id="transaction-amount-error" className="form-error">{form.formState.errors.amount.message}</small>}</div>
       <div className="field"><label htmlFor="description">Descripción</label><input id="description" placeholder="Ej. Despensa" aria-describedby={form.formState.errors.description ? 'transaction-description-error' : undefined} {...form.register('description')} />{form.formState.errors.description && <small id="transaction-description-error" className="form-error">{form.formState.errors.description.message}</small>}</div>
       <div className="field"><label htmlFor="category">Categoría (opcional)</label><input id="category" placeholder="Ej. Hogar" {...form.register('category')} />{form.formState.errors.category && <small className="form-error">{form.formState.errors.category.message}</small>}</div>

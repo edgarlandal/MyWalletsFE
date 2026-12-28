@@ -34,6 +34,8 @@ const missingFieldLabels: Record<string, string> = {
   start_date: 'Fecha de inicio', next_due_date: 'Próximo pago', amortization_method: 'Método de amortización',
 };
 
+const paymentKindLabels = { regular: 'regularPayment', extra: 'extraPayment', installment: 'installmentPayment', credit_apply: 'creditPayment' } as const satisfies Record<DebtPayment['kind'], string>;
+
 type DetailAction = 'statement' | 'payment' | 'credit' | 'reminders' | null;
 type MoneyWrite = 'payment' | 'credit';
 type SendOnce = <T>(type: MoneyWrite, input: unknown, send: (key: string) => Promise<T>) => Promise<T>;
@@ -44,7 +46,7 @@ type ActionCommand =
   | { type: 'reminders'; input: ReminderSettings };
 
 function isPaymentKind(value: string): value is PaymentInput['kind'] {
-  return value === 'regular' || value === 'extra' || value === 'installment';
+  return value === 'regular' || value === 'extra';
 }
 
 function isDebtPayment(value: unknown): value is DebtPayment {
@@ -138,7 +140,7 @@ function ActionDialog({ action, sendOnce, debtId, creditBalance, cycleId, settin
         : name === 'source_account_id'
           ? <label key={name}>{label}<select name={name} defaultValue=""><option value="">{t('noSourceAccount')}</option>{sourceAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
           : <label key={name}>{label}<input ref={action === 'payment' && name === 'amount' ? amountRef : undefined} name={name} type="text" inputMode={inputMode === 'decimal' ? 'decimal' : inputMode === 'number' ? 'numeric' : undefined} required={name !== 'note'} /></label>)}
-      {action === 'payment' && <label>{t('paymentKind')}<select name="kind"><option value="regular">{t('regularPayment')}</option><option value="extra">{t('extraPayment')}</option><option value="installment">{t('installmentPayment')}</option></select></label>}
+      {action === 'payment' && <label>{t('paymentKind')}<select name="kind"><option value="regular">{t('regularPayment')}</option><option value="extra">{t('extraPayment')}</option></select></label>}
       {error && <p role="alert" className="form-error">{error}</p>}{actions}
     </form>}
   </ModalDialog>;
@@ -201,7 +203,7 @@ export function DebtDetailPage({ debtId, sourceAccounts = [] }: { debtId: string
     </div>
     <section className="panel detail-section"><h2>{t('cycleHistory')}</h2><LoadState query={data.cycles}>{data.cycles.data?.items.length ? <div className="table-wrap"><table><thead><tr><th>{t('statementDate')}</th><th>{t('dueDate')}</th><th>{t('status')}</th><th>{t('statementBalance')}</th></tr></thead><tbody>{data.cycles.data.items.map((item) => <tr key={item.id}><td>{formatCalendarDate(item.statement_date)}</td><td>{formatCalendarDate(item.due_date)}</td><td><CycleStatusBadge status={item.status} /></td><td><MoneyText amount={item.statement_balance} currency={debt.currency} /></td></tr>)}</tbody></table></div> : <p>{t('statementMissing')}</p>}</LoadState></section>
     {debt.credit_balance !== '0.00' && <section className="panel detail-section"><h2>{t('creditBalance')}</h2><p className="detail-amount"><MoneyText amount={debt.credit_balance} currency={debt.currency} /></p><button className="button secondary" onClick={() => setAction('credit')}>{t('applyCredit')}</button></section>}
-    <section className="panel detail-section"><div className="panel-head"><h2>{t('paymentHistory')}</h2></div><LoadState query={data.payments}>{data.payments.data?.items.length ? <div className="table-wrap"><table><thead><tr><th>{t('paymentDate')}</th><th>{t('paymentAmount')}</th><th>{t('paymentKind')}</th><th>{t('status')}</th><th /></tr></thead><tbody>{data.payments.data.items.map((payment) => <tr key={payment.id} className={payment.status === 'voided' ? 'payment-voided' : ''}><td>{formatCalendarDate(payment.paid_on)}</td><td><MoneyText amount={payment.amount} currency={debt.currency} /></td><td>{t(payment.kind === 'regular' ? 'regularPayment' : payment.kind === 'extra' ? 'extraPayment' : 'installmentPayment')}</td><td>{t(payment.status === 'active' ? 'activePayment' : 'voided')}</td><td>{payment.status === 'active' && <button className="button secondary" onClick={() => setVoiding(payment.id)}>{t('voidPayment')}</button>}</td></tr>)}</tbody></table></div> : <p>{t('noPayments')}</p>}</LoadState></section>
+    <section className="panel detail-section"><div className="panel-head"><h2>{t('paymentHistory')}</h2></div><LoadState query={data.payments}>{data.payments.data?.items.length ? <div className="table-wrap"><table><thead><tr><th>{t('paymentDate')}</th><th>{t('paymentAmount')}</th><th>{t('paymentKind')}</th><th>{t('status')}</th><th /></tr></thead><tbody>{data.payments.data.items.map((payment) => <tr key={payment.id} className={payment.status === 'voided' ? 'payment-voided' : ''}><td>{formatCalendarDate(payment.paid_on)}</td><td><MoneyText amount={payment.amount} currency={debt.currency} /></td><td>{t(paymentKindLabels[payment.kind])}</td><td>{t(payment.status === 'active' ? 'activePayment' : 'voided')}</td><td>{payment.status === 'active' && <button className="button secondary" onClick={() => setVoiding(payment.id)}>{t('voidPayment')}</button>}</td></tr>)}</tbody></table></div> : <p>{t('noPayments')}</p>}</LoadState></section>
     <section className="detail-section"><h2>{t('calendar')}</h2><LoadState query={data.calendar}>{calendar?.statement_date && <article className="panel calendar-item"><strong>{t('nextStatement')}</strong><span>{formatCalendarDate(calendar.statement_date)}</span></article>}{calendar?.due_date && <article className="panel calendar-item"><strong>{t('nextPayment')}</strong><span>{formatCalendarDate(calendar.due_date)}</span></article>}</LoadState></section>
     <DebtActivePlans debtId={debtId} />
     {!isCard && <section className="panel detail-section"><h2>{t('amortization')}</h2><LoadState query={data.amortization}>{data.amortization.data?.missing.length ? <><p>{t('missingAssumptions')}</p><ul>{data.amortization.data.missing.map((item) => <li key={item}>{missingFieldLabels[item] ?? item}</li>)}</ul><button className="button secondary" onClick={() => setEditing(true)}><Pencil size={15} />{t('completeData')}</button></> : <><EstimateDisclaimer />{data.amortization.data?.items.length ? <AmortizationChart items={data.amortization.data.items} currency={debt.currency} /> : null}{data.amortization.data?.items.map((item) => <p key={item.number}>{formatCalendarDate(item.due_date)} · <MoneyText amount={item.payment} currency={debt.currency} /></p>)}</>}</LoadState></section>}

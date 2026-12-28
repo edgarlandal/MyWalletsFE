@@ -10,7 +10,7 @@ export class IdentityHttpGateway implements IdentityGateway {
     await apiRequest('auth/login', { method: 'POST', body: JSON.stringify(credentials) });
   }
 
-  async changePassword(newPassword: string) {
-    await apiRequest('auth/change-password', { method: 'POST', body: JSON.stringify({ new_password: newPassword }) });
+  async changePassword(currentPassword: string, newPassword: string) {
+    await apiRequest('auth/change-password', { method: 'POST', body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) });
   }
 }

@@ -9,7 +9,7 @@ import { AppError } from "@/shared/domain/errors";
 import { passwordSchema } from "./auth-form";
 
 const schema = z
-  .object({ new_password: passwordSchema, confirmation: z.string() })
+  .object({ current_password: z.string().min(1, "Escribe tu contraseña actual."), new_password: passwordSchema, confirmation: z.string() })
   .refine((value) => value.new_password === value.confirmation, {
     path: ["confirmation"],
     message: "Las contraseñas no coinciden.",
@@ -22,7 +22,7 @@ export function ChangePasswordForm() {
   const [success, setSuccess] = useState(false);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { new_password: "", confirmation: "" },
+    defaultValues: { current_password: "", new_password: "", confirmation: "" },
   });
   const { errors, isSubmitting } = form.formState;
 
@@ -30,13 +30,13 @@ export function ChangePasswordForm() {
     setMessage("");
     setSuccess(false);
     try {
-      await identityModule.changePassword(values.new_password);
+      await identityModule.changePassword(values.current_password, values.new_password);
       form.reset();
       setSuccess(true);
     } catch (error) {
       if (error instanceof AppError) {
         for (const { field, message: fieldMessage } of error.fields) {
-          if (field === "new_password") form.setError(field, { type: "server", message: fieldMessage });
+          if (field === "current_password" || field === "new_password") form.setError(field, { type: "server", message: fieldMessage });
         }
       }
       setMessage(error instanceof Error ? error.message : "No se pudo cambiar la contraseña.");
@@ -46,7 +46,20 @@ export function ChangePasswordForm() {
   return (
     <form className="form-card" onSubmit={form.handleSubmit(submit)} noValidate>
       <h1>Cambiar contraseña</h1>
-      <p>Tu sesión actual seguirá activa después del cambio.</p>
+      <p>Tu sesión actual seguirá activa; las demás se cerrarán.</p>
+      <div className="field">
+        <label htmlFor="current_password">Contraseña actual</label>
+        <input
+          id="current_password"
+          type="password"
+          autoComplete="current-password"
+          {...form.register("current_password")}
+          aria-describedby={errors.current_password ? "current-password-error" : undefined}
+        />
+        {errors.current_password && (
+          <small id="current-password-error" className="form-error">{errors.current_password.message}</small>
+        )}
+      </div>
       <div className="field">
         <label htmlFor="new_password">Nueva contraseña</label>
         <input

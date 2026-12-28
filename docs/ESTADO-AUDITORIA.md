@@ -2,7 +2,7 @@
 
 Actualizado: 2026-12-27 · Rama: `fix/auditoria-2026-12` (subida a GitHub, sin fusionar)
 
-**Para seguir:** revisar y confirmar (commit) las tareas 4 a 12, y después la fase 5, que se hace en `MyWalletsBE`.
+**Para seguir:** terminar la fase 5 en `MyWalletsBE` (rama `audit-fixes-fase-5`).
 El detalle técnico de cada tarea está en el [plan](superpowers/plans/2026-12-27-correcciones-auditoria.md).
 
 ## Resumen
@@ -11,10 +11,10 @@ El detalle técnico de cada tarea está en el [plan](superpowers/plans/2026-12-2
 |---|---|---|
 | 0. Preparación | ✅ Hecha | 0 |
 | 1. Seguridad | ✅ Hecha | 1, 2, 3 |
-| 2. Dinero y datos | ✅ Hecha, sin commit | 4, 5, 6, 7 |
-| 3. Privacidad y pruebas | ✅ Hecha, sin commit | 8, 9 |
-| 4. Endurecimiento y limpieza | ✅ Hecha, sin commit | 10, 11, 12 |
-| 5. Backend | ⬜ **Siguiente**, necesita su propio plan | 13 |
+| 2. Dinero y datos | ✅ Hecha | 4, 5, 6, 7 |
+| 3. Privacidad y pruebas | ✅ Hecha | 8, 9 |
+| 4. Endurecimiento y limpieza | ✅ Hecha | 10, 11, 12 |
+| 5. Backend | 🔶 En curso; plan en `MyWalletsBE/docs/PLAN_AUDITORIA.md` | 13 |
 
 ## Hecho
 
@@ -39,12 +39,13 @@ El detalle técnico de cada tarea está en el [plan](superpowers/plans/2026-12-2
 
 ### Fase 5: backend (`MyWalletsBE`)
 
-- [ ] Exigir la contraseña actual para cambiarla y cerrar las demás sesiones.
-- [ ] Limitar los intentos de login y registro.
-- [ ] Evitar duplicados en movimientos, cuentas, ajustes, planes y "me deben".
-- [ ] **13. Front:** añadir el campo "Contraseña actual". Debe publicarse a la vez que el cambio del backend.
-
-El backend tenía cambios sin confirmar el 2026-12-27; conviene guardarlos antes de empezar.
+- [x] Exigir la contraseña actual para cambiarla y cerrar las demás sesiones. Hecho en `audit-fixes-fase-5`, sin commit; requiere la migración 0008.
+- [x] Limitar los intentos de login (`d574c8c`).
+- [ ] Limitar los intentos de registro. No está en el plan del backend.
+- [ ] Evitar duplicados en movimientos, cuentas, ajustes, planes y "me deben". No está en el plan del backend; después, enviar la clave desde el front.
+- [x] Front: quitar los tipos que la API ya no acepta ("Ajuste" en movimientos y "Mensualidad" en abonos de deuda).
+- [ ] Al publicar tras un proxy, reenviar la IP real del usuario desde el BFF y definir `FORWARDED_ALLOW_IPS`: hoy todos comparten el límite de login.
+- [x] **13. Front:** campo "Contraseña actual", probado con una API simulada, sin commit. Debe publicarse a la vez que el cambio del backend: la versión anterior de la API rechaza el campo nuevo.
 
 ## Antes de publicar
 
@@ -65,6 +66,6 @@ corepack pnpm install
 npm run dev
 ```
 
-3. Pedirle a Claude: *"Lee `docs/ESTADO-AUDITORIA.md` y prepara el plan de la fase 5"*.
+3. Pedirle a Claude: *"Lee `docs/ESTADO-AUDITORIA.md` y sigue con la fase 5"*.
 
 Al terminar cada tarea, marcarla aquí y en el plan.

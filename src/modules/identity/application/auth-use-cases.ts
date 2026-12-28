@@ -3,7 +3,7 @@ export type Credentials = { email: string; password: string };
 export interface IdentityGateway {
   register(credentials: Credentials): Promise<void>;
   login(credentials: Credentials): Promise<void>;
-  changePassword(newPassword: string): Promise<void>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
 }
 
 export async function registerAndLogin(gateway: IdentityGateway, credentials: Credentials): Promise<void> {

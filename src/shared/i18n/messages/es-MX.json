@@ -181,6 +181,7 @@
     "regularPayment": "Normal",
     "extraPayment": "Extraordinario",
     "installmentPayment": "Mensualidad",
+    "creditPayment": "Saldo a favor aplicado",
     "paymentNote": "Nota (opcional)",
     "paymentNotice": "Este pago reduce tu deuda; no se registra como un gasto. Es para abonos sueltos: las mensualidades de un plan se marcan en Pagos mensuales, o se descontarían dos veces.",
     "paymentSaved": "Pago registrado.",

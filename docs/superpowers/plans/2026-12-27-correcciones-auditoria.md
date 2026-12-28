@@ -216,7 +216,7 @@ Límite conocido: la preferencia vive en el navegador, así que el HTML inicial 
 - [x] Corregir `README.md` y `docs/ARQUITECTURA.md`: deudas, mensualidades, "me deben", ajuste de saldo y cierre de sesión en servidor ya existen.
 - [x] Verificar también con `build` y confirmar: `chore: remove unused code and refresh docs`.
 
-> Tareas 4 a 12 implementadas y verificadas el 2026-12-27, **sin commit** (los pasos "confirmar" quedan pendientes). Cambio respecto al plan: el intento de pago y el de saldo a favor se guardan por separado, para que el éxito de uno no borre la clave pendiente del otro.
+> Tareas 4 a 12 implementadas y verificadas el 2026-12-27 (`cfce2ea`). Cambio respecto al plan: el intento de pago y el de saldo a favor se guardan por separado, para que el éxito de uno no borre la clave pendiente del otro.
 
 ## Fase 5: trabajo con el backend
 
@@ -235,9 +235,9 @@ Límite conocido: la preferencia vive en el navegador, así que el HTML inicial 
 
 **Produce:** `changePassword(currentPassword: string, newPassword: string): Promise<void>`
 
-- [ ] **Pruebas que fallan:** se envían `current_password` y `new_password`; un 422 muestra el mensaje bajo "Contraseña actual" y no cierra la sesión.
-- [ ] Implementar el campo con `autoComplete="current-password"`.
-- [ ] Verificar y confirmar: `feat(auth): require the current password to change it`.
+- [x] **Pruebas que fallan:** se envían `current_password` y `new_password`; un 422 muestra el mensaje bajo "Contraseña actual" y no cierra la sesión.
+- [x] Implementar el campo con `autoComplete="current-password"`.
+- [x] Verificar y confirmar: `feat(auth): require the current password to change it`.
 
 Cuando exista el punto 4, enviar la clave en esas escrituras con el mismo patrón de la tarea 4.
 

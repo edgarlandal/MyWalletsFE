@@ -136,6 +136,17 @@ describe('payment idempotency', () => {
   });
 });
 
+describe('payment kinds', () => {
+  it('offers only regular and extra payments and names applied credit in the history', async () => {
+    server.use(http.get(`${CARD}/payments`, () => HttpResponse.json({ items: [{ id: 'p1', debt_id: 'd1', cycle_id: 'c1', amount: '50.00', paid_on: '2026-12-12', source_account_id: null, kind: 'credit_apply', status: 'active', overpayment_amount: '0.00', note: null, created_at: '2026-12-12T18:00:00Z' }] })));
+    renderPage();
+    expect(await screen.findByRole('cell', { name: 'Saldo a favor aplicado' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar pago' }));
+    const options = within(screen.getByLabelText(messages.debts.paymentKind)).getAllByRole('option').map((option) => (option as HTMLOptionElement).value);
+    expect(options).toEqual(['regular', 'extra']);
+  });
+});
+
 describe('failed sections', () => {
   const sectionError = 'No pudimos cargar esta sección.';
   const fail = () => HttpResponse.json({ message: 'x' }, { status: 500 });
