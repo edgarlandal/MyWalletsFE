@@ -1,0 +1,12 @@
+.git
+.github
+.next
+.env*
+node_modules
+coverage
+docs
+e2e
+infra
+playwright-report
+test-results
+*.tsbuildinfo

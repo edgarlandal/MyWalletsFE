@@ -1,0 +1,317 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: MyWallets - ALB (HTTPS) -> front -> API privada -> PostgreSQL. Guia en docs/DESPLIEGUE-AWS.md
+
+Parameters:
+  VpcId: { Type: 'AWS::EC2::VPC::Id' }
+  VpcCidr:
+    Type: String
+    Default: 172.31.0.0/16
+    Description: Rango de la VPC. La API solo cree la IP de cliente que llega desde aqui.
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Dos subredes publicas en zonas distintas.
+  CertificateArn: { Type: String, Description: Certificado de ACM en esta misma region. }
+  WebTag: { Type: String, Default: inicial }
+  ApiTag: { Type: String, Default: inicial }
+  Copies:
+    Type: Number
+    Default: 0
+    MaxValue: 1
+    Description: 0 crea todo apagado, 1 lo enciende. La API cuenta los intentos de login en memoria y no admite mas de una copia.
+  BackupDays: { Type: Number, Default: 7, MinValue: 1, MaxValue: 35 }
+
+Resources:
+  # --- Imagenes ---
+  WebRepo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: mywallets-web
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":10},"action":{"type":"expire"}}]}'
+  ApiRepo:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: mywallets-api
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":10},"action":{"type":"expire"}}]}'
+
+  # --- Red: internet -> ALB -> front -> API -> base. Nada mas entra. ---
+  AlbSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Entrada publica
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+  WebSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Front, solo desde el ALB
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref AlbSg }
+  ApiSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: API, solo desde el front
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 8000, ToPort: 8000, SourceSecurityGroupId: !Ref WebSg }
+  DbSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Base de datos, solo desde la API
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ApiSg }
+
+  # --- Base de datos ---
+  DbSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: MyWallets
+      SubnetIds: !Ref SubnetIds
+  Db:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: '16'
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: mywallets
+      MasterUsername: mywallets
+      MasterUserPassword: '{{resolve:ssm-secure:/mywallets/db-password}}'
+      DBSubnetGroupName: !Ref DbSubnets
+      VPCSecurityGroups: [!Ref DbSg]
+      PubliclyAccessible: false
+      BackupRetentionPeriod: !Ref BackupDays
+      CopyTagsToSnapshot: true
+      DeletionProtection: true
+
+  # --- Entrada HTTPS ---
+  Alb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internet-facing
+      Subnets: !Ref SubnetIds
+      SecurityGroups: [!Ref AlbSg]
+      LoadBalancerAttributes:
+        # El front toma la ultima IP de X-Forwarded-For: debe ponerla el ALB.
+        - { Key: routing.http.xff_header_processing.mode, Value: append }
+        - { Key: routing.http.drop_invalid_header_fields.enabled, Value: 'true' }
+  WebTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref VpcId
+      TargetType: ip
+      Protocol: HTTP
+      Port: 3000
+      HealthCheckPath: /login
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      TargetGroupAttributes:
+        - { Key: deregistration_delay.timeout_seconds, Value: '30' }
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Alb
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: redirect
+          RedirectConfig: { Protocol: HTTPS, Port: '443', StatusCode: HTTP_301 }
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Alb
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      Certificates: [{ CertificateArn: !Ref CertificateArn }]
+      DefaultActions: [{ Type: forward, TargetGroupArn: !Ref WebTargets }]
+
+  # --- Contenedores ---
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties: { ClusterName: mywallets }
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /mywallets, RetentionInDays: 30 }
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: 'sts:AssumeRole' }
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies:
+        - PolicyName: leer-secretos
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/mywallets/*
+
+  PrivateDns:
+    Type: AWS::ServiceDiscovery::PrivateDnsNamespace
+    Properties: { Name: mywallets.internal, Vpc: !Ref VpcId }
+  ApiDns:
+    Type: AWS::ServiceDiscovery::Service
+    Properties:
+      Name: api
+      NamespaceId: !Ref PrivateDns
+      DnsConfig:
+        DnsRecords: [{ Type: A, TTL: 10 }]
+      HealthCheckCustomConfig: { FailureThreshold: 1 }
+
+  ApiTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: mywallets-api
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '1024'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: api
+          Image: !Sub ${ApiRepo.RepositoryUri}:${ApiTag}
+          PortMappings: [{ ContainerPort: 8000 }]
+          Environment:
+            - { Name: FORWARDED_ALLOW_IPS, Value: !Ref VpcCidr }
+            - { Name: TZ, Value: America/Mexico_City } # sin esto, UTC: por la tarde ya seria el dia siguiente
+          Secrets:
+            - { Name: DATABASE_URL, ValueFrom: /mywallets/database-url }
+            - { Name: JWT_SECRET_KEY, ValueFrom: /mywallets/jwt-secret }
+            - { Name: INTERNAL_SERVICE_TOKEN, ValueFrom: /mywallets/service-token }
+          HealthCheck: # ECS ignora el HEALTHCHECK del Dockerfile
+            Command: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live')"]
+            Interval: 15
+            StartPeriod: 30
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref Logs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: api }
+        # Igual que el servicio `reminders` de Docker Compose: cada hora, sin duplicar.
+        - Name: reminders
+          Image: !Sub ${ApiRepo.RepositoryUri}:${ApiTag}
+          Essential: false
+          DependsOn: [{ ContainerName: api, Condition: HEALTHY }]
+          Secrets:
+            - { Name: INTERNAL_SERVICE_TOKEN, ValueFrom: /mywallets/service-token }
+          Command:
+            - python
+            - -uc
+            - |
+              import os, time, urllib.request
+              while True:
+                  request = urllib.request.Request(
+                      "http://localhost:8000/api/v1/internal/notifications/generate",
+                      method="POST",
+                      headers={"X-Service-Token": os.environ["INTERNAL_SERVICE_TOKEN"]},
+                  )
+                  try:
+                      with urllib.request.urlopen(request, timeout=60) as response:
+                          print(response.read().decode())
+                  except OSError as error:
+                      print("No se generaron los recordatorios:", error)
+                  time.sleep(3600)
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref Logs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: api }
+  MigrateTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: mywallets-migrate
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: migrate
+          Image: !Sub ${ApiRepo.RepositoryUri}:${ApiTag}
+          Command: [alembic, upgrade, head]
+          Secrets:
+            - { Name: DATABASE_URL, ValueFrom: /mywallets/database-url }
+            - { Name: JWT_SECRET_KEY, ValueFrom: /mywallets/jwt-secret }
+            - { Name: INTERNAL_SERVICE_TOKEN, ValueFrom: /mywallets/service-token }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref Logs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: api }
+  WebTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: mywallets-web
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: web
+          Image: !Sub ${WebRepo.RepositoryUri}:${WebTag}
+          PortMappings: [{ ContainerPort: 3000 }]
+          Environment:
+            - { Name: API_BASE_URL, Value: 'http://api.mywallets.internal:8000' }
+            - { Name: SESSION_COOKIE_SECURE, Value: 'true' }
+            - { Name: TRUSTED_PROXY_COUNT, Value: '1' }
+            - { Name: TZ, Value: America/Mexico_City } # sin esto, UTC: por la tarde ya seria el dia siguiente
+          LogConfiguration:
+            LogDriver: awslogs
+            Options: { awslogs-group: !Ref Logs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: web }
+
+  ApiService:
+    Type: AWS::ECS::Service
+    Properties:
+      ServiceName: api
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref ApiTask
+      LaunchType: FARGATE
+      DesiredCount: !Ref Copies
+      # Apaga la copia vieja antes de encender la nueva: nunca hay dos.
+      AvailabilityZoneRebalancing: DISABLED
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 0
+        MaximumPercent: 100
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      NetworkConfiguration:
+        # IP publica solo para descargar la imagen sin pagar un NAT; ApiSg impide entrar desde internet.
+        AwsvpcConfiguration: { Subnets: !Ref SubnetIds, SecurityGroups: [!Ref ApiSg], AssignPublicIp: ENABLED }
+      ServiceRegistries: [{ RegistryArn: !GetAtt ApiDns.Arn }]
+  WebService:
+    Type: AWS::ECS::Service
+    DependsOn: [HttpsListener, ApiService]
+    Properties:
+      ServiceName: web
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref WebTask
+      LaunchType: FARGATE
+      DesiredCount: !Ref Copies
+      HealthCheckGracePeriodSeconds: 60
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 100
+        MaximumPercent: 200
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true }
+      NetworkConfiguration:
+        AwsvpcConfiguration: { Subnets: !Ref SubnetIds, SecurityGroups: [!Ref WebSg], AssignPublicIp: ENABLED }
+      LoadBalancers: [{ ContainerName: web, ContainerPort: 3000, TargetGroupArn: !Ref WebTargets }]
+
+Outputs:
+  AlbDns: { Value: !GetAtt Alb.DNSName, Description: Destino del CNAME de tu dominio }
+  DbHost: { Value: !GetAtt Db.Endpoint.Address }
+  DbId: { Value: !Ref Db }
+  ApiSecurityGroup: { Value: !Ref ApiSg }

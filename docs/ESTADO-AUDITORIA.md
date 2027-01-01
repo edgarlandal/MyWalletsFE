@@ -55,7 +55,7 @@ No publicar hasta terminar la fase 5. Además, en producción:
 - [ ] Usar una `JWT_SECRET_KEY` propia y secreta en el backend.
 - [ ] Aplicar las migraciones 0008 y 0009 y publicar front y backend juntos.
 
-En AWS, además:
+En AWS, además (`infra/aws.yaml` ya lo configura para un ALB sin CloudFront; pasos en [DESPLIEGUE-AWS.md](DESPLIEGUE-AWS.md)):
 
 - [ ] Front: `TRUSTED_PROXY_COUNT=1` con un ALB, o `2` con CloudFront + ALB. El front solo debe aceptar tráfico del ALB, y el ALB conservar `X-Forwarded-For` en modo `append` (el predeterminado).
 - [ ] Con CloudFront, reenviar la cabecera `Host` (política `AllViewer`) y conectar con el ALB por HTTPS; si no, el BFF rechaza todas las escrituras con 403.
